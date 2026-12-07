@@ -126,6 +126,18 @@ Copy the block below once per decision.
 - **Choice:** `griot done` marks steps by number or slug and saves the date per slug. `griot progress` lists the steps, the next open step whose prerequisites are done, and two finish dates: the planned pace and the learner's pace, measured from the path's creation to the last update.
 - **Why:** marking done works now, for any stack, without the challenge system; grading can set the same done dates later. Pace stops at the last update because griot only knows about work recorded until then; the output shows how stale that is. Trade-off: after a long break the learner's pace looks better than it is.
 - **Agent's role:** agent designed and built it and ran it end to end offline. The tests found no code bugs; two deliberate breaks (pace measured to today, overwriting a step's done date) were caught.
+- **Commits:** `59e6fb7`
+- **Looking back:**
+
+### D7. One JSON document for path and progress; lost steps kept, not deleted
+
+- **When:** day 3
+- **Area:** interface, data
+- **Context:** a UI will display and edit the path, so commands need machine-readable output; a rebuilt path can drop finished steps; learners need to unmark steps.
+- **Options considered:** a JSON shape per command or one shared document; delete progress for dropped steps or keep it; a separate `update` command or `done`/`undone`.
+- **Choice:** `path`, `progress`, `done` and `undone` all print one `pathView` document with `--json` (notices to stderr). Progress for dropped steps is kept and listed as `lost` with its title; `undone <slug>` clears it. Done entries now store the title next to the date.
+- **Why:** one shape means one parser in the UI, and every edit returns the new state. Keeping lost steps means a later path that brings a step back restores it. The state file change stays readable: old entries (a bare date) still load, without a title.
+- **Agent's role:** agent designed and built it and ran it end to end, including a simulated rebuild. Two deliberate breaks (notices on stdout, `lost` as null) were caught by the tests.
 - **Commits:**
 - **Looking back:**
 

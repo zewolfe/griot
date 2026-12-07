@@ -1,8 +1,12 @@
 package plan
 
 import (
+	"cmp"
+	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"strconv"
 	"time"
 )
@@ -10,9 +14,53 @@ import (
 // Progress records finished steps by slug, so it survives a rebuilt path
 // for every step whose slug is kept.
 type Progress struct {
-	Done map[string]time.Time `json:"done,omitempty"`
+	Done map[string]Done `json:"done,omitempty"`
 	// UpdatedAt is when a step was last marked done; pace is measured up to it.
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// Done is when a step was finished. The title is kept so a step lost from
+// a rebuilt path can still be named.
+type Done struct {
+	At    time.Time `json:"at"`
+	Title string    `json:"title"`
+}
+
+// UnmarshalJSON also reads the first format, a bare timestamp, so state
+// files written before titles were kept still load.
+func (d *Done) UnmarshalJSON(data []byte) error {
+	if len(data) > 0 && data[0] == '"' {
+		*d = Done{}
+		return json.Unmarshal(data, &d.At)
+	}
+	type plain Done // drops this method, so the next line cannot recurse
+	return json.Unmarshal(data, (*plain)(d))
+}
+
+// LostStep is a finished step that the current path no longer has.
+type LostStep struct {
+	Slug   string    `json:"slug"`
+	Title  string    `json:"title"`
+	DoneAt time.Time `json:"done_at"`
+}
+
+// Lost lists finished steps missing from the path, oldest first. They stay
+// recorded, so they count as done again if a later path brings them back.
+func Lost(p Path, pr Progress) []LostStep {
+	inPath := make(map[string]bool, len(p.Steps))
+	for _, s := range p.Steps {
+		inPath[s.Slug] = true
+	}
+	var lost []LostStep
+	for slug, d := range pr.Done {
+		if !inPath[slug] {
+			lost = append(lost, LostStep{Slug: slug, Title: d.Title, DoneAt: d.At})
+		}
+	}
+	slices.SortFunc(lost, func(a, b LostStep) int {
+		return cmp.Or(a.DoneAt.Compare(b.DoneAt), cmp.Compare(a.Slug, b.Slug))
+	})
+	return lost
 }
 
 // Item is one step of the path with its status.
@@ -30,8 +78,8 @@ func Check(p Path, pr Progress) []Item {
 	items := make([]Item, len(p.Steps))
 	nextFound := false
 	for i, s := range p.Steps {
-		doneAt, done := pr.Done[s.Slug]
-		items[i] = Item{Number: i + 1, Step: s, Done: done, DoneAt: doneAt}
+		d, done := pr.Done[s.Slug]
+		items[i] = Item{Number: i + 1, Step: s, Done: done, DoneAt: d.At}
 		if !done && !nextFound && requiresDone(s, pr) {
 			items[i].Next, nextFound = true, true
 		}
@@ -48,42 +96,49 @@ func requiresDone(s Step, pr Progress) bool {
 	return true
 }
 
-// MarkDone records the steps in refs, given by number or slug, as done at
-// now. It returns the slugs newly done; a step already done keeps its date.
-func MarkDone(items []Item, pr Progress, refs []string, now time.Time) (Progress, []string, error) {
-	bySlug := make(map[string]Item, len(items))
+// Mark sets the steps in refs, given by number or slug, to done at now or
+// back to open. It returns the slugs that changed; a step already done
+// keeps its date. Unmarking also takes the slug of a lost step.
+func Mark(items []Item, pr Progress, refs []string, done bool, now time.Time) (Progress, []string, error) {
+	bySlug := make(map[string]Step, len(items))
 	for _, it := range items {
-		bySlug[it.Step.Slug] = it
+		bySlug[it.Step.Slug] = it.Step
 	}
-	var picked []Item
+	var slugs []string
 	for _, ref := range refs {
 		// A number in range wins over a slug made only of digits.
-		it, ok := bySlug[ref]
 		if n, err := strconv.Atoi(ref); err == nil && n >= 1 && n <= len(items) {
-			it, ok = items[n-1], true
-		}
-		if !ok {
-			return Progress{}, nil, fmt.Errorf("no step %q in the path: use a step number from 1 to %d or a slug", ref, len(items))
-		}
-		picked = append(picked, it)
-	}
-	// Copy before writing, so the caller's Progress is untouched on error or reuse.
-	next := Progress{Done: make(map[string]time.Time, len(pr.Done)+len(picked)), UpdatedAt: pr.UpdatedAt}
-	for slug, at := range pr.Done {
-		next.Done[slug] = at
-	}
-	var added []string
-	for _, it := range picked {
-		if _, done := next.Done[it.Step.Slug]; done {
+			slugs = append(slugs, items[n-1].Step.Slug)
 			continue
 		}
-		next.Done[it.Step.Slug] = now
-		added = append(added, it.Step.Slug)
+		_, inPath := bySlug[ref]
+		_, lost := pr.Done[ref]
+		if !inPath && (done || !lost) {
+			return Progress{}, nil, fmt.Errorf("no step %q in the path: use a step number from 1 to %d or a slug", ref, len(items))
+		}
+		slugs = append(slugs, ref)
 	}
-	if len(added) > 0 {
+	// Copy before writing, so the caller's Progress is untouched on error or reuse.
+	next := Progress{Done: maps.Clone(pr.Done), UpdatedAt: pr.UpdatedAt}
+	if next.Done == nil {
+		next.Done = make(map[string]Done, len(slugs))
+	}
+	var changed []string
+	for _, slug := range slugs {
+		if _, isDone := next.Done[slug]; isDone == done {
+			continue
+		}
+		if done {
+			next.Done[slug] = Done{At: now, Title: bySlug[slug].Title}
+		} else {
+			delete(next.Done, slug)
+		}
+		changed = append(changed, slug)
+	}
+	if len(changed) > 0 {
 		next.UpdatedAt = now
 	}
-	return next, added, nil
+	return next, changed, nil
 }
 
 // Estimate compares finishing at the planned pace with finishing at the

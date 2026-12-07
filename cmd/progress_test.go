@@ -99,7 +99,7 @@ func TestProgressSurvivesRebuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if after.Path != nil || after.Progress == nil || after.Progress.Done["skill113"].IsZero() {
+	if after.Path != nil || after.Progress == nil || after.Progress.Done["skill113"].At.IsZero() {
 		t.Fatalf("after gap: path %v, progress %v; want path cleared, progress kept", after.Path, after.Progress)
 	}
 }

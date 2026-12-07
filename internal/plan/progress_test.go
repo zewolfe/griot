@@ -1,6 +1,8 @@
 package plan
 
 import (
+	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -15,9 +17,9 @@ func progressPath(created time.Time) Path {
 }
 
 func done(at time.Time, slugs ...string) Progress {
-	pr := Progress{Done: map[string]time.Time{}, UpdatedAt: at}
+	pr := Progress{Done: map[string]Done{}, UpdatedAt: at}
 	for _, s := range slugs {
-		pr.Done[s] = at
+		pr.Done[s] = Done{At: at, Title: "Title of " + s}
 	}
 	return pr
 }
@@ -60,7 +62,7 @@ func TestCheck(t *testing.T) {
 	}
 }
 
-func TestMarkDone(t *testing.T) {
+func TestMarkDoneSteps(t *testing.T) {
 	earlier := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	now := earlier.AddDate(0, 0, 2)
 	tests := []struct {
@@ -84,30 +86,30 @@ func TestMarkDone(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			p := progressPath(earlier)
 			before := len(tt.progress.Done)
-			pr, added, err := MarkDone(Check(p, tt.progress), tt.progress, tt.refs, now)
+			pr, added, err := Mark(Check(p, tt.progress), tt.progress, tt.refs, true, now)
 			if len(tt.progress.Done) != before {
 				t.Errorf("caller's progress changed")
 			}
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("MarkDone() error = %v, want containing %q", err, tt.wantErr)
+					t.Fatalf("Mark() error = %v, want containing %q", err, tt.wantErr)
 				}
 				return
 			}
 			if err != nil {
-				t.Fatalf("MarkDone() error = %v", err)
+				t.Fatalf("Mark() error = %v", err)
 			}
 			if !slices.Equal(added, tt.wantAdded) || !pr.UpdatedAt.Equal(tt.wantUpdated) {
 				t.Errorf("added %v, updated %v; want %v, %v", added, pr.UpdatedAt, tt.wantAdded, tt.wantUpdated)
 			}
-			for slug, at := range tt.progress.Done {
-				if !pr.Done[slug].Equal(at) {
-					t.Errorf("%s done at %v, want kept at %v", slug, pr.Done[slug], at)
+			for slug, d := range tt.progress.Done {
+				if pr.Done[slug] != d {
+					t.Errorf("%s done = %+v, want kept as %+v", slug, pr.Done[slug], d)
 				}
 			}
 			for _, slug := range tt.wantAdded {
-				if !pr.Done[slug].Equal(now) {
-					t.Errorf("%s done at %v, want %v", slug, pr.Done[slug], now)
+				if !pr.Done[slug].At.Equal(now) || pr.Done[slug].Title != "t" {
+					t.Errorf("%s done = %+v, want at %v with the step's title", slug, pr.Done[slug], now)
 				}
 			}
 		})
@@ -198,6 +200,101 @@ func TestCalendarDays(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := calendarDays(tt.a, tt.b); got != tt.want {
 				t.Errorf("calendarDays() = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestMarkOpen(t *testing.T) {
+	earlier := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	now := earlier.AddDate(0, 0, 1)
+	withLost := done(earlier, "s.a", "old.step")
+	tests := []struct {
+		name        string
+		progress    Progress
+		refs        []string
+		wantChanged []string
+		wantLeft    []string // slugs still done, sorted
+		wantUpdated time.Time
+		wantErr     string
+	}{
+		{name: "unmark by number", progress: done(earlier, "s.a", "s.b"), refs: []string{"1"}, wantChanged: []string{"s.a"}, wantLeft: []string{"s.b"}, wantUpdated: now},
+		{name: "unmark by slug", progress: done(earlier, "s.a"), refs: []string{"s.a"}, wantChanged: []string{"s.a"}, wantUpdated: now},
+		{name: "already open is no change", progress: done(earlier, "s.a"), refs: []string{"2"}, wantLeft: []string{"s.a"}, wantUpdated: earlier},
+		{name: "lost slug is cleared", progress: withLost, refs: []string{"old.step"}, wantChanged: []string{"old.step"}, wantLeft: []string{"s.a"}, wantUpdated: now},
+		{name: "unknown slug", progress: withLost, refs: []string{"never.done"}, wantErr: `no step "never.done"`},
+		{name: "empty progress", refs: []string{"1"}, wantUpdated: time.Time{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := progressPath(earlier)
+			pr, changed, err := Mark(Check(p, tt.progress), tt.progress, tt.refs, false, now)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("Mark() error = %v, want containing %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Mark() error = %v", err)
+			}
+			left := slices.Sorted(maps.Keys(pr.Done))
+			if !slices.Equal(changed, tt.wantChanged) || !slices.Equal(left, tt.wantLeft) || !pr.UpdatedAt.Equal(tt.wantUpdated) {
+				t.Errorf("Mark() changed %v, left %v, updated %v; want %v, %v, %v", changed, left, pr.UpdatedAt, tt.wantChanged, tt.wantLeft, tt.wantUpdated)
+			}
+		})
+	}
+	t.Run("remark after unmark gets a new date", func(t *testing.T) {
+		p := progressPath(earlier)
+		pr, _, _ := Mark(Check(p, done(earlier, "s.a")), done(earlier, "s.a"), []string{"1"}, false, now)
+		later := now.AddDate(0, 0, 1)
+		pr, changed, err := Mark(Check(p, pr), pr, []string{"1"}, true, later)
+		if err != nil || !slices.Equal(changed, []string{"s.a"}) || !pr.Done["s.a"].At.Equal(later) {
+			t.Errorf("remark = %+v, changed %v, %v; want s.a done at %v", pr.Done, changed, err, later)
+		}
+	})
+}
+
+func TestLost(t *testing.T) {
+	day := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	pr := done(day, "s.a", "old.b", "old.a")
+	pr.Done["old.c"] = Done{At: day.AddDate(0, 0, -1)}
+	got := Lost(progressPath(day), pr)
+	var slugs []string
+	for _, l := range got {
+		slugs = append(slugs, l.Slug)
+	}
+	// Oldest first, then by slug for the same moment.
+	if want := []string{"old.c", "old.a", "old.b"}; !slices.Equal(slugs, want) {
+		t.Errorf("Lost() = %v, want %v", slugs, want)
+	}
+	if got[1].Title != "Title of old.a" || !got[1].DoneAt.Equal(day) {
+		t.Errorf("Lost()[1] = %+v, want title and date kept", got[1])
+	}
+	if lost := Lost(progressPath(day), done(day, "s.a")); lost != nil {
+		t.Errorf("Lost() = %v, want none", lost)
+	}
+}
+
+func TestDoneUnmarshal(t *testing.T) {
+	at := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name    string
+		data    string
+		want    Done
+		wantErr bool
+	}{
+		{name: "current format", data: `{"at":"2026-12-02T10:00:00Z","title":"React basics"}`, want: Done{At: at, Title: "React basics"}},
+		{name: "first format, bare timestamp", data: `"2026-12-02T10:00:00Z"`, want: Done{At: at}},
+		{name: "bad timestamp", data: `"yesterday"`, wantErr: true},
+		{name: "wrong type", data: `42`, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got Done
+			err := json.Unmarshal([]byte(tt.data), &got)
+			if (err != nil) != tt.wantErr || !tt.wantErr && (got.Title != tt.want.Title || !got.At.Equal(tt.want.At)) {
+				t.Errorf("Unmarshal(%s) = %+v, %v; want %+v, error %v", tt.data, got, err, tt.want, tt.wantErr)
 			}
 		})
 	}

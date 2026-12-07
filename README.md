@@ -119,11 +119,26 @@ The path is saved on first build, with the model, prompt version and date, and l
 griot progress            # each step done or open, the next step, time left and finish dates
 griot done 1              # mark step 1 done; several numbers or slugs work too
 griot done react.hooks
+griot undone 2            # open a step again; mark it done later for a new date
 ```
 
 `griot progress` shows two finish dates for the steps left: at your planned pace (half your daily `--minutes`, the rest kept for reviews) and at the pace you have actually kept. Your pace is the step minutes you marked done per day, from the day the path was built to your last update, and the output says how long ago that update was. The next step is the first open one whose earlier steps are done.
 
-Progress is saved by step slug, so it is kept when `griot gap` rebuilds the path, for every step the new path keeps.
+Progress is saved by step slug, so it is kept when `griot gap` rebuilds the path. Finished steps the new path no longer has are listed as lost by `griot path` and `griot progress`; they count as done again if a later path brings them back, and `griot undone <slug>` clears one.
+
+### JSON output
+
+`griot path`, `progress`, `done` and `undone` take `--json` and print one document with the same shape, for UIs. Notices about the model go to stderr, so stdout is always valid JSON; errors exit non-zero with the message on stderr.
+
+| Field | Meaning |
+|---|---|
+| `goal`, `offline`, `model`, `prompt_version`, `built_at` | What the path is for and how it was built |
+| `daily_minutes` | The `--minutes` budget used for the estimates |
+| `steps[]` | `number`, `slug`, `title`, `skill`, `skill_id`, `minutes`, `why`, `techniques[]`, `pitfalls[]`, `requires[]` (slugs), `done`, `done_at` (when done), `next` |
+| `lost[]` | `slug`, `title`, `done_at` of finished steps the path no longer has; `[]` when none |
+| `done_minutes`, `left_minutes`, `complete` | Totals |
+| `planned` | `minutes_per_day`, `days`, `finish` (YYYY-MM-DD); `null` when complete |
+| `actual` | The same plus `last_update` and `days_since_update`; `null` until your pace is measured |
 
 ## Configuration
 

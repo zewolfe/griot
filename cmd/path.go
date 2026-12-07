@@ -18,7 +18,7 @@ import (
 )
 
 func newPathCmd(cfg *config.Config, skills string) *cobra.Command {
-	var minutes int
+	var flags viewFlags
 	cmd := &cobra.Command{
 		Use:   "path",
 		Short: "Show the steps to your goal and how long they take",
@@ -26,13 +26,20 @@ func newPathCmd(cfg *config.Config, skills string) *cobra.Command {
 minutes per step, total time and a finish date at your daily budget. Half of each session is
 kept for reviews, so the date is an upper bound.
 The first run builds the path from your saved gaps and saves it; later runs show the saved path.
-Run griot gap again to rebuild it. Offline, each gap becomes one step with generic techniques.`,
+Run griot gap again to rebuild it. Offline, each gap becomes one step with generic techniques.
+With --json, prints the same path and progress document as griot progress --json; notices
+about the model go to stderr.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if err := plan.CheckBudget(minutes); err != nil {
+			if err := plan.CheckBudget(flags.minutes); err != nil {
 				return err
 			}
 			ctx, out := cmd.Context(), cmd.OutOrStdout()
+			// Notices go to stderr in JSON mode, so stdout stays one JSON document.
+			notices := out
+			if flags.json {
+				notices = cmd.ErrOrStderr()
+			}
 			g, err := skillgraph.Parse([]byte(skills))
 			if err != nil {
 				return err
@@ -49,16 +56,22 @@ Run griot gap again to rebuild it. Offline, each gap becomes one step with gener
 			if !ok {
 				return fmt.Errorf("goal skill id %d is not in the skill graph: set a new goal", state.Goal.SkillID)
 			}
+			// Edges own the wall clock; the core only receives it.
+			now := time.Now()
 			if len(state.Gaps.Gaps) == 0 {
+				if flags.json { // an empty, complete path
+					v, err := newPathView(g, goal, plan.Path{}, progressOf(state), flags.minutes, now)
+					if err != nil {
+						return err
+					}
+					return writeJSON(out, v)
+				}
 				fmt.Fprintf(out, "No gaps, so no path: you already cover %s.\n", goal.Name)
 				return nil
 			}
-
-			// Edges own the wall clock; the core only receives it.
-			now := time.Now()
 			if state.Path == nil {
 				in := plan.Input{Graph: g, Profile: *state.Profile, Goal: goal, Gaps: *state.Gaps}
-				p, err := plan.Build(ctx, newCoach(*cfg, out), in, now)
+				p, err := plan.Build(ctx, newCoach(*cfg, notices), in, now)
 				if err != nil {
 					return err
 				}
@@ -69,15 +82,23 @@ Run griot gap again to rebuild it. Offline, each gap becomes one step with gener
 			} else if err := state.Path.Validate(*state.Gaps); err != nil {
 				return fmt.Errorf("saved path is invalid (%w): run griot gap to rebuild it", err)
 			}
-			pr, err := plan.Project(*state.Path, minutes, now)
+			if flags.json {
+				v, err := newPathView(g, goal, *state.Path, progressOf(state), flags.minutes, now)
+				if err != nil {
+					return err
+				}
+				return writeJSON(out, v)
+			}
+			pr, err := plan.Project(*state.Path, flags.minutes, now)
 			if err != nil {
 				return err
 			}
-			printPath(out, g, goal, *state.Path, pr, minutes)
+			printPath(out, g, goal, *state.Path, pr, flags.minutes)
+			printLost(out, plan.Lost(*state.Path, progressOf(state)))
 			return nil
 		},
 	}
-	cmd.Flags().IntVar(&minutes, "minutes", 20, "minutes you can spend a day")
+	flags.register(cmd)
 	return cmd
 }
 
