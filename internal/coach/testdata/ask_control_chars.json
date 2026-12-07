@@ -1,0 +1,1 @@
+{"id":"msg_test","type":"message","role":"assistant","model":"claude-sonnet-4-5","content":[{"type":"tool_use","id":"toolu_4","name":"ask_question","input":{"question":"\u001b]0;pwned\u0007Hi?"}}],"stop_reason":"tool_use","stop_sequence":null,"usage":{"input_tokens":120,"output_tokens":40}}

@@ -69,6 +69,30 @@ Copy the block below once per decision.
 - **Commits:**
 - **Looking back:**
 
+### D2. Profile interview: forced tool calls, stateless turns, sticky fallback
+
+- **When:** day 2
+- **Area:** agent feature, security
+- **Context:** the profile is built by a model interview that must end on its own, accept a resume and still work offline.
+- **Options considered:** free-text replies parsed by Go; tool calls with a running conversation; tool calls with the resume and all answers resent each turn.
+- **Choice:** forced tool calls (`ask_question` or `finish_profile`, finish forced at 10 questions), with the resume and answers resent each turn as JSON inside one `<data>` block. On any failure the rest of the interview uses three fixed questions, and the UI says why in a few words.
+- **Why:** the termination signal is a validated tool call, never free text; JSON escaping keeps learner text inside the data block; the turn loop is a pure, tested core function. Trade-off: the model sees its earlier questions as data, not as its own turns.
+- **Agent's role:** agent designed and implemented it; I raised the line budget for tests. Its tests caught an off-by-one in the question cap and a cap that broke a late fallback.
+- **Commits:**
+- **Looking back:**
+
+### D3. Profile is not tied to software: `background`, not `home_stack`
+
+- **When:** day 3
+- **Area:** data, agent feature
+- **Context:** learners may move between fields (software to hardware), but the profile field, interview prompt and offline question all assumed a software stack.
+- **Options considered:** leave it software-only; neutral wording in the profile now; also let goals outside skills.json generate their own skills.
+- **Choice:** rename `home_stack` to `background` (free text: field, stack or craft) and neutralise the prompt, question and output. Goals outside the graph wait until the demo script runs.
+- **Why:** the rename is free before any state file exists and needs a migration after. Gap analysis still starts from skills.json, which the brief requires, so non-software goals have no target yet.
+- **Agent's role:** agent assessed the fit and proposed the options; I chose option two.
+- **Commits:**
+- **Looking back:**
+
 ---
 
 ### Example

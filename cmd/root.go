@@ -25,6 +25,6 @@ func NewRoot() *cobra.Command {
 		},
 	}
 	root.PersistentFlags().StringVar(&path, "config", "", "config file (default <user config dir>/griot/config.yaml)")
-	root.AddCommand(newConfigCmd(&cfg))
+	root.AddCommand(newConfigCmd(&cfg), newProfileCmd(&cfg))
 	return root
 }

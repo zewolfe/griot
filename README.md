@@ -74,6 +74,17 @@ Submit using the challenge page in the Proxify Hackathons app, **before Wed 9 De
 - Build in one of the stacks that was assigned based on your distance tier. Solutions built in a different stack are discarded.
 - Deadline: Wed 9 Dec, 09:00 CET.
 
+## Skill profile
+
+```sh
+griot profile                      # interview, then save the profile
+griot profile --resume resume.md   # the model reads your resume first and skips what it answers
+```
+
+The model asks one question at a time and ends the interview with your background (the field, stack or craft you know best), years of experience and skills rated 1 (heard of it) to 5 (could teach it). The profile is saved to `state_file` only when the interview finishes, replacing any earlier one. The resume must be plain text or Markdown, at most 64 KB.
+
+Without `ANTHROPIC_API_KEY`, or when a model call fails, times out or returns something invalid, griot says so and asks three fixed questions instead. The resume is not used offline.
+
 ## Configuration
 
 Settings merge in rising priority: defaults, an optional YAML file, then `GRIOT_*` env vars. `griot config` shows the result.
