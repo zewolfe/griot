@@ -50,9 +50,9 @@ the saved path.`, gap.MinWeight, gap.MaxWeight, gap.ConfidenceThreshold),
 			}
 
 			in := gap.Input{Graph: g, Profile: *state.Profile, Goal: goal}
-			a, err := gap.Analyze(ctx, newCoach(*cfg, out), followUp(prompter(cmd.InOrStdin(), out), out), in)
+			a, err := gap.Analyze(ctx, coachFor(cmd, *cfg, out), followUp(prompter(cmd.InOrStdin(), out), out), in)
 			if err != nil {
-				return err
+				return cancelled(err)
 			}
 			state.Gaps, state.Path = &a, nil
 			if err := st.Save(ctx, state); err != nil {

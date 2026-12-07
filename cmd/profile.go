@@ -16,6 +16,7 @@ import (
 	"github.com/zewolfe/griot/internal/config"
 	"github.com/zewolfe/griot/internal/profile"
 	"github.com/zewolfe/griot/internal/store"
+	"github.com/zewolfe/griot/internal/tui"
 )
 
 const (
@@ -31,27 +32,43 @@ func newProfileCmd(cfg *config.Config) *cobra.Command {
 		Long: `Build your skill profile in a short interview and save it, replacing any earlier profile.
 The model asks questions until it has your background, experience and skills.
 Without ` + config.APIKeyEnv + `, or if the model fails, griot asks three fixed questions instead.
+On a terminal the questions are forms, and without --resume griot offers a file picker for one.
 A new profile clears the saved gap analysis and path.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx, out := cmd.Context(), cmd.OutOrStdout()
-			resume, err := readResume(resumePath)
-			if err != nil {
-				return err
-			}
 			st := store.NewFile(cfg.StateFile)
 			// Load first so a corrupt state file fails before the interview, not after.
 			state, err := st.Load(ctx)
 			if err != nil {
 				return err
 			}
-			c := newCoach(*cfg, out)
+			ask := prompter(cmd.InOrStdin(), out)
+			if forms, ok := terminalForms(cmd); ok {
+				forms.Note("Welcome to griot", "A few questions build your skill profile: what you know, and how well.\nAnswer in your own words. ctrl+c cancels without saving.")
+				ask = forms.Ask
+				// Only the model reads a resume, so offline there is nothing to pick.
+				if resumePath == "" && cfg.APIKey != "" {
+					resumePath, err = forms.PickFile(ctx,
+						"Add your resume? The interviewer reads it first and skips what it already answers.",
+						"Pick a plain-text or Markdown resume (64 KB max)", []string{".txt", ".md", ".markdown"},
+						func(path string) error { _, err := readResume(path); return err })
+					if err != nil {
+						return cancelled(err)
+					}
+				}
+			}
+			resume, err := readResume(resumePath)
+			if err != nil {
+				return err
+			}
+			c := coachFor(cmd, *cfg, out)
 			if resume != "" && cfg.APIKey == "" {
 				fmt.Fprintln(out, "The resume is only read by the model, so it is ignored offline.")
 			}
-			p, err := profile.Interview(ctx, c, prompter(cmd.InOrStdin(), out), resume)
+			p, err := profile.Interview(ctx, c, ask, resume)
 			if err != nil {
-				return err
+				return cancelled(err)
 			}
 			state.Profile, state.Gaps, state.Path = &p, nil, nil
 			if err := st.Save(ctx, state); err != nil {
@@ -80,6 +97,30 @@ func newCoach(cfg config.Config, out io.Writer) coach.Coach {
 			fmt.Fprintf(out, "\nThe model is unavailable: %s.\nContinuing offline.\n", coach.Reason(err))
 		},
 	}
+}
+
+// terminalForms returns huh forms when both stdin and stdout are terminals.
+// Pipes, scripts and tests keep the plain line prompts.
+func terminalForms(cmd *cobra.Command) (tui.Forms, bool) {
+	in, inOK := cmd.InOrStdin().(*os.File)
+	out, outOK := cmd.OutOrStdout().(*os.File)
+	if !inOK || !outOK || !isTerminal(in) || !isTerminal(out) {
+		return tui.Forms{}, false
+	}
+	return tui.Forms{In: in, Out: out, AnswerLimit: maxAnswerBytes}, true
+}
+
+func isTerminal(f *os.File) bool {
+	info, err := f.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
+}
+
+// cancelled turns a cancelled form into a plain message.
+func cancelled(err error) error {
+	if errors.Is(err, tui.ErrCancelled) {
+		return errors.New("cancelled: nothing saved")
+	}
+	return err
 }
 
 // readResume reads a size-capped, UTF-8 text resume; an empty path means none.

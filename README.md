@@ -85,6 +85,8 @@ The model asks one question at a time and ends the interview with your backgroun
 
 Without `ANTHROPIC_API_KEY`, or when a model call fails, times out or returns something invalid, griot says so and asks three fixed questions instead. The resume is not used offline.
 
+On a terminal, `griot profile` opens with a welcome, shows each question as a form (enter submits, ctrl+c cancels without saving) and keeps the questions and answers on screen. Without `--resume` and with a model available, it first offers a file picker for a `.txt`, `.md` or `.markdown` resume; a file that is too large or not text is reported in the picker. While the model works, a spinner says what it is doing (on `profile`, `gap` and `path`, but not with `--json`); if the model fails meanwhile, the switch to offline is announced once the spinner clears. When input or output is not a terminal, such as in scripts, griot uses plain line prompts and no spinner.
+
 ## Goal and gap analysis
 
 ```sh

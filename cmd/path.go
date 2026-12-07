@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/zewolfe/griot/internal/coach"
 	"github.com/zewolfe/griot/internal/config"
 	"github.com/zewolfe/griot/internal/plan"
 	"github.com/zewolfe/griot/internal/skillgraph"
@@ -71,9 +72,17 @@ about the model go to stderr.`,
 			}
 			if state.Path == nil {
 				in := plan.Input{Graph: g, Profile: *state.Profile, Goal: goal, Gaps: *state.Gaps}
-				p, err := plan.Build(ctx, newCoach(*cfg, notices), in, now)
+				// A spinner would draw over JSON on stdout, so JSON mode gets none.
+				// Choose before building: building a coach can print a notice.
+				var c coach.Coach
+				if flags.json {
+					c = newCoach(*cfg, notices)
+				} else {
+					c = coachFor(cmd, *cfg, out)
+				}
+				p, err := plan.Build(ctx, c, in, now)
 				if err != nil {
-					return err
+					return cancelled(err)
 				}
 				state.Path = &p
 				if err := st.Save(ctx, state); err != nil {

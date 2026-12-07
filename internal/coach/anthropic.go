@@ -105,7 +105,8 @@ func Reason(err error) string {
 	case errors.Is(err, context.DeadlineExceeded):
 		return "the request timed out"
 	case errors.As(err, &apiErr):
-		return fmt.Sprintf("the API answered %d %s", apiErr.StatusCode, http.StatusText(apiErr.StatusCode))
+		// Anthropic's 529 (overloaded) has no standard status text.
+		return strings.TrimSpace(fmt.Sprintf("the API answered %d %s", apiErr.StatusCode, http.StatusText(apiErr.StatusCode)))
 	case errors.Is(err, errInvalidReply):
 		return "its reply failed validation"
 	}

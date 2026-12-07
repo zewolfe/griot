@@ -138,6 +138,18 @@ Copy the block below once per decision.
 - **Choice:** `path`, `progress`, `done` and `undone` all print one `pathView` document with `--json` (notices to stderr). Progress for dropped steps is kept and listed as `lost` with its title; `undone <slug>` clears it. Done entries now store the title next to the date.
 - **Why:** one shape means one parser in the UI, and every edit returns the new state. Keeping lost steps means a later path that brings a step back restores it. The state file change stays readable: old entries (a bare date) still load, without a title.
 - **Agent's role:** agent designed and built it and ran it end to end, including a simulated rebuild. Two deliberate breaks (notices on stdout, `lost` as null) were caught by the tests.
+- **Commits:** `fa6e607`
+- **Looking back:**
+
+### D8. Terminal UI: huh forms in a package that knows nothing about griot
+
+- **When:** day 3
+- **Area:** interface, architecture
+- **Context:** onboarding (the profile interview) needs a real UI, with a resume file picker; the UI must stay decoupled from the core and adapters.
+- **Options considered:** one long-running Bubble Tea program bridged to the interview with channels; one small huh form per prompt behind the existing `AskFunc` signature.
+- **Choice:** `internal/tui` imports only Charm v2 libraries and the standard library. `Forms.Ask` has the `AskFunc` shape, so the interview core is unchanged; `PickFile` takes a validation function from `cmd`. `cmd` uses the forms only when stdin and stdout are terminals.
+- **Why:** no goroutine bridge, no change to the core, and the TUI can be replaced without touching the rest. A coach wrapper in `cmd` adds a spinner around every model call and holds coach notices until it clears. The spinner reads no input: one that quit at once left its reader behind and swallowed the next answer. Trade-off: accessible mode reads ahead on pipes, so tests feed it one byte at a time.
+- **Agent's role:** agent checked huh v2's API and the v2-only rule, built it, and drove real terminal sessions (offline, ctrl+c, model with resume picker, model failing mid-interview) through a pseudo-terminal, which is how the swallowed-keystroke bug was found. I asked for the spinner as a follow-up.
 - **Commits:**
 - **Looking back:**
 

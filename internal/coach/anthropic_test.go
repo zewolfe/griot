@@ -146,14 +146,15 @@ func TestReason(t *testing.T) {
 		want string
 	}{
 		{"timeout", fmt.Errorf("calling model: %w", context.DeadlineExceeded), "timed out"},
-		{"api error", fmt.Errorf("calling model: %w", &anthropic.Error{StatusCode: 529}), "answered 529"},
+		{"api error", fmt.Errorf("calling model: %w", &anthropic.Error{StatusCode: 500}), "the API answered 500 Internal Server Error"},
+		{"overloaded, no status text", fmt.Errorf("calling model: %w", &anthropic.Error{StatusCode: 529}), "the API answered 529"},
 		{"invalid reply", fmt.Errorf("%w: no tool call", errInvalidReply), "failed validation"},
 		{"network", errors.New("dial tcp: connection refused"), "could not be reached"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := Reason(tt.err); !strings.Contains(got, tt.want) {
-				t.Errorf("Reason() = %q, want containing %q", got, tt.want)
+			if got := Reason(tt.err); !strings.HasSuffix(got, tt.want) {
+				t.Errorf("Reason() = %q, want ending %q", got, tt.want)
 			}
 		})
 	}

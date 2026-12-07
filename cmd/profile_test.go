@@ -2,12 +2,19 @@ package cmd
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/spf13/cobra"
+
+	"github.com/zewolfe/griot/internal/tui"
 )
 
 const offlineAnswers = "TypeScript\n8\nTypeScript:5, Docker:3\n"
@@ -100,5 +107,50 @@ func writeTestFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestTerminalForms checks that only a terminal gets forms; files, pipes
+// and in-memory readers keep the plain prompts that scripts rely on.
+func TestTerminalForms(t *testing.T) {
+	file, err := os.Create(filepath.Join(t.TempDir(), "in"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	defer w.Close()
+	tests := []struct {
+		name string
+		in   io.Reader
+		out  io.Writer
+	}{
+		{"in-memory", strings.NewReader(""), &bytes.Buffer{}},
+		{"regular file", file, file},
+		{"pipe", r, w},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cmd := &cobra.Command{}
+			cmd.SetIn(tt.in)
+			cmd.SetOut(tt.out)
+			if _, ok := terminalForms(cmd); ok {
+				t.Error("terminalForms() chose forms for a non-terminal")
+			}
+		})
+	}
+}
+
+func TestCancelled(t *testing.T) {
+	if err := cancelled(fmt.Errorf("asking %q: %w", "q", tui.ErrCancelled)); err == nil || err.Error() != "cancelled: nothing saved" {
+		t.Errorf("cancelled() = %v, want the plain message", err)
+	}
+	other := errors.New("model down")
+	if err := cancelled(other); !errors.Is(err, other) {
+		t.Errorf("cancelled() = %v, want other errors unchanged", err)
 	}
 }
