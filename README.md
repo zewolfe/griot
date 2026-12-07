@@ -113,6 +113,18 @@ The model splits each gap into steps sized for a few short sessions. Each step s
 
 The path is saved on first build, with the model, prompt version and date, and later runs show the saved path without calling the model. Run `griot gap` again to rebuild it. Offline, each gap becomes one step with generic techniques and a rough time estimate.
 
+## Progress check
+
+```sh
+griot progress            # each step done or open, the next step, time left and finish dates
+griot done 1              # mark step 1 done; several numbers or slugs work too
+griot done react.hooks
+```
+
+`griot progress` shows two finish dates for the steps left: at your planned pace (half your daily `--minutes`, the rest kept for reviews) and at the pace you have actually kept. Your pace is the step minutes you marked done per day, from the day the path was built to your last update, and the output says how long ago that update was. The next step is the first open one whose earlier steps are done.
+
+Progress is saved by step slug, so it is kept when `griot gap` rebuilds the path, for every step the new path keeps.
+
 ## Configuration
 
 Settings merge in rising priority: defaults, an optional YAML file, then `GRIOT_*` env vars. `griot config` shows the result.

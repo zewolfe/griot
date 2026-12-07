@@ -114,6 +114,18 @@ Copy the block below once per decision.
 - **Choice:** one forced tool call returns all steps (slug, skill, minutes, why, 1-3 techniques, 1-3 pitfalls, earlier steps required). Go validates and saves it with model, prompt version and date; `griot path` then only reads it. The finish date counts half of each day's budget, the rest kept for reviews.
 - **Why:** one call keeps the steps consistent across gaps and needs one fallback. Steps are capped at 20 to keep the reply short enough for one call's 30 s timeout; not yet measured against the real API. Trade-offs: a new goal regenerates every step, not only new skills; offline steps are keyed `skill<ID>`, so progress on them will not carry over to a later online path.
 - **Agent's role:** agent designed and built it and ran it against a fake API, online, offline and with the API down. The hand runs caught an off-by-one finish date and an unordered "Builds on" list; the tests found no further code bugs. Two deliberate breaks (always rebuilding, counting hours instead of calendar days) were caught by the tests.
+- **Commits:** `e977091`
+- **Looking back:**
+
+### D6. Progress check: steps marked done by the learner, pace measured to the last update
+
+- **When:** day 3
+- **Area:** data, interface
+- **Context:** the learner needs to see what is done and what is next, and a finish date that reflects how fast they actually go, not only the plan.
+- **Options considered:** model-graded challenges decide when a step is done (the planned `griot check`); the learner marks steps done; for pace, measure up to today or up to the last update.
+- **Choice:** `griot done` marks steps by number or slug and saves the date per slug. `griot progress` lists the steps, the next open step whose prerequisites are done, and two finish dates: the planned pace and the learner's pace, measured from the path's creation to the last update.
+- **Why:** marking done works now, for any stack, without the challenge system; grading can set the same done dates later. Pace stops at the last update because griot only knows about work recorded until then; the output shows how stale that is. Trade-off: after a long break the learner's pace looks better than it is.
+- **Agent's role:** agent designed and built it and ran it end to end offline. The tests found no code bugs; two deliberate breaks (pace measured to today, overwriting a step's done date) were caught.
 - **Commits:**
 - **Looking back:**
 

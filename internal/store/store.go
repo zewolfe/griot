@@ -23,6 +23,8 @@ type State struct {
 	Gaps *gap.Analysis `json:"gaps,omitempty"`
 	// Path is built from Gaps; a new analysis clears it.
 	Path *plan.Path `json:"path,omitempty"`
+	// Progress is keyed by step slug, so it is kept when the path is rebuilt.
+	Progress *plan.Progress `json:"progress,omitempty"`
 }
 
 // File stores State at a path.

@@ -86,11 +86,7 @@ func printPath(out io.Writer, g *skillgraph.Graph, goal skillgraph.Skill, p plan
 	if !p.Offline {
 		source = "by " + p.Model
 	}
-	steps := fmt.Sprintf("%d steps", len(p.Steps))
-	if len(p.Steps) == 1 {
-		steps = "1 step"
-	}
-	fmt.Fprintf(out, "\nPath to %s, %s (built %s, %s):\n", goal.Name, steps, source, p.CreatedAt.Format("2 Jan 2006"))
+	fmt.Fprintf(out, "\nPath to %s, %s (built %s, %s):\n", goal.Name, plural(len(p.Steps), "step"), source, p.CreatedAt.Format("2 Jan 2006"))
 	number := make(map[string]int, len(p.Steps))
 	for i, s := range p.Steps {
 		number[s.Slug] = i + 1
@@ -112,8 +108,16 @@ func printPath(out io.Writer, g *skillgraph.Graph, goal skillgraph.Skill, p plan
 			fmt.Fprintf(out, "   Builds on: step %s\n", strings.Join(refs, ", "))
 		}
 	}
-	fmt.Fprintf(out, "\nTotal: %s. At %d min a day (%d for new steps, the rest for reviews): %d days, done by %s.\n",
-		duration(pr.TotalMinutes), minutes, pr.NewMinutesPerDay, pr.Days, pr.Finish.Format("Mon 2 Jan 2006"))
+	fmt.Fprintf(out, "\nTotal: %s. At %d min a day (%d for new steps, the rest for reviews): %s, done by %s.\n",
+		duration(pr.TotalMinutes), minutes, pr.NewMinutesPerDay, plural(pr.Days, "day"), pr.Finish.Format("Mon 2 Jan 2006"))
+}
+
+// plural formats a count with its noun, adding "s" unless the count is 1.
+func plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }
 
 // duration formats minutes as "45 min" or "5 h 30 min".
