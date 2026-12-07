@@ -7,7 +7,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/zewolfe/griot/internal/gap"
 	"github.com/zewolfe/griot/internal/profile"
+	"github.com/zewolfe/griot/internal/skillgraph"
 )
 
 // Static interviews with fixed questions and needs no model. It ignores the
@@ -84,28 +86,75 @@ func parseSkills(s string) ([]profile.Skill, error) {
 	return skills, profile.CheckSkills(skills)
 }
 
+// knownLevel is the self-rating from which the offline analysis treats a
+// skill as known: "used it on real work".
+const knownLevel = 3
+
+// Analyze proposes the goal and its ancestors from the skill graph, broad
+// skills first, leaving out skills the learner rated knownLevel or higher.
+// shortcut: names match the graph exactly (ignoring case), so "Go" does not match "Golang".
+func (Static) Analyze(_ context.Context, in gap.Input) (gap.Analysis, error) {
+	known := make(map[string]bool)
+	for _, s := range in.Profile.Skills {
+		if s.Level >= knownLevel {
+			known[strings.ToLower(s.Name)] = true
+		}
+	}
+	chain := append([]skillgraph.Skill{in.Goal}, in.Graph.Ancestors(in.Goal.ID)...)
+	a := gap.Analysis{Offline: true}
+	for i := len(chain) - 1; i >= 0; i-- {
+		s := chain[i]
+		if known[strings.ToLower(s.Name)] {
+			continue
+		}
+		g := gap.Gap{SkillID: s.ID, Priority: len(a.Gaps) + 1, Weight: gap.MaxWeight, Reason: "Your goal."}
+		if s.ID != in.Goal.ID {
+			// Offline cannot judge how much an ancestor matters, so it gets the middle weight.
+			g.Weight, g.Reason = 3, fmt.Sprintf("%s builds on it in the skill graph.", in.Goal.Name)
+		}
+		a.Gaps = append(a.Gaps, g)
+	}
+	return a, nil
+}
+
+// Coach is everything griot asks a model. Static implements it offline.
+type Coach interface {
+	profile.Interviewer
+	gap.Analyzer
+}
+
 // Fallback uses Primary until a call fails, then Static for the rest of the
 // session, calling OnFallback once so the UI can say so.
 type Fallback struct {
-	Primary    profile.Interviewer
-	Static     profile.Interviewer
+	Primary    Coach
+	Static     Coach
 	OnFallback func(error)
 	failed     bool
 }
 
 // Next implements profile.Interviewer.
 func (f *Fallback) Next(ctx context.Context, resume string, turns []profile.Turn) (profile.Step, error) {
+	return withFallback(ctx, f, func(c Coach) (profile.Step, error) { return c.Next(ctx, resume, turns) })
+}
+
+// Analyze implements gap.Analyzer.
+func (f *Fallback) Analyze(ctx context.Context, in gap.Input) (gap.Analysis, error) {
+	return withFallback(ctx, f, func(c Coach) (gap.Analysis, error) { return c.Analyze(ctx, in) })
+}
+
+func withFallback[T any](ctx context.Context, f *Fallback, call func(Coach) (T, error)) (T, error) {
 	if !f.failed {
-		step, err := f.Primary.Next(ctx, resume, turns)
+		v, err := call(f.Primary)
 		if err == nil {
-			return step, nil
+			return v, nil
 		}
 		// The learner cancelled; falling back would ignore them.
 		if errors.Is(ctx.Err(), context.Canceled) {
-			return profile.Step{}, err
+			var zero T
+			return zero, err
 		}
 		f.failed = true
 		f.OnFallback(err)
 	}
-	return f.Static.Next(ctx, resume, turns)
+	return call(f.Static)
 }

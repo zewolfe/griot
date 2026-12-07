@@ -7,9 +7,9 @@ import (
 	"github.com/zewolfe/griot/internal/config"
 )
 
-// NewRoot builds the griot command tree. Subcommands get the config loaded
-// once before they run.
-func NewRoot() *cobra.Command {
+// NewRoot builds the griot command tree from the skills.json taxonomy.
+// Subcommands get the config loaded once before they run.
+func NewRoot(skills string) *cobra.Command {
 	var (
 		path string
 		cfg  config.Config
@@ -25,6 +25,6 @@ func NewRoot() *cobra.Command {
 		},
 	}
 	root.PersistentFlags().StringVar(&path, "config", "", "config file (default <user config dir>/griot/config.yaml)")
-	root.AddCommand(newConfigCmd(&cfg), newProfileCmd(&cfg))
+	root.AddCommand(newConfigCmd(&cfg), newProfileCmd(&cfg), newGoalCmd(&cfg, skills), newGapCmd(&cfg, skills))
 	return root
 }

@@ -30,7 +30,8 @@ func newProfileCmd(cfg *config.Config) *cobra.Command {
 		Short: "Build your skill profile in a short interview",
 		Long: `Build your skill profile in a short interview and save it, replacing any earlier profile.
 The model asks questions until it has your background, experience and skills.
-Without ` + config.APIKeyEnv + `, or if the model fails, griot asks three fixed questions instead.`,
+Without ` + config.APIKeyEnv + `, or if the model fails, griot asks three fixed questions instead.
+A new profile clears the last gap analysis.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx, out := cmd.Context(), cmd.OutOrStdout()
@@ -44,11 +45,15 @@ Without ` + config.APIKeyEnv + `, or if the model fails, griot asks three fixed 
 			if err != nil {
 				return err
 			}
-			p, err := profile.Interview(ctx, newInterviewer(*cfg, out, resume != ""), prompter(cmd.InOrStdin(), out), resume)
+			c := newCoach(*cfg, out)
+			if resume != "" && cfg.APIKey == "" {
+				fmt.Fprintln(out, "The resume is only read by the model, so it is ignored offline.")
+			}
+			p, err := profile.Interview(ctx, c, prompter(cmd.InOrStdin(), out), resume)
 			if err != nil {
 				return err
 			}
-			state.Profile = &p
+			state.Profile, state.Gaps = &p, nil
 			if err := st.Save(ctx, state); err != nil {
 				return err
 			}
@@ -61,19 +66,18 @@ Without ` + config.APIKeyEnv + `, or if the model fails, griot asks three fixed 
 	return cmd
 }
 
-func newInterviewer(cfg config.Config, out io.Writer, hasResume bool) profile.Interviewer {
+// newCoach returns the model coach with its static fallback, or the static
+// coach alone when no API key is set. It tells the learner which one runs.
+func newCoach(cfg config.Config, out io.Writer) coach.Coach {
 	if cfg.APIKey == "" {
-		fmt.Fprintf(out, "Offline: %s is not set, so griot asks fixed questions.\n", config.APIKeyEnv)
-		if hasResume {
-			fmt.Fprintln(out, "The resume is only read by the model, so it is ignored offline.")
-		}
+		fmt.Fprintf(out, "Offline: %s is not set, so griot works without the model.\n", config.APIKeyEnv)
 		return coach.Static{}
 	}
 	return &coach.Fallback{
 		Primary: coach.NewAnthropic(string(cfg.APIKey), cfg.Model, cfg.Timeout),
 		Static:  coach.Static{},
 		OnFallback: func(err error) {
-			fmt.Fprintf(out, "\nThe model is unavailable: %s.\nSwitching to fixed offline questions.\n", coach.Reason(err))
+			fmt.Fprintf(out, "\nThe model is unavailable: %s.\nContinuing offline.\n", coach.Reason(err))
 		},
 	}
 }

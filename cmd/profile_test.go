@@ -31,7 +31,7 @@ func TestProfileCmd(t *testing.T) {
 		},
 		{
 			name: "model failure falls back", input: offlineAnswers, apiKey: "sk-test", modelDown: true,
-			wantOut:   []string{"model is unavailable: the API answered 401 Unauthorized.", "Switching to fixed offline questions", "profile is built and saved"},
+			wantOut:   []string{"model is unavailable: the API answered 401 Unauthorized.", "Continuing offline", "profile is built and saved"},
 			wantSaved: true,
 		},
 		{name: "resume ignored offline", input: offlineAnswers, resume: "Senior TypeScript dev", wantOut: []string{"resume is only read by the model"}, wantSaved: true},
@@ -67,7 +67,7 @@ func TestProfileCmd(t *testing.T) {
 			}
 
 			var out bytes.Buffer
-			root := NewRoot()
+			root := NewRoot(readSkills(t))
 			root.SetIn(strings.NewReader(tt.input))
 			root.SetOut(&out)
 			root.SetErr(&out)

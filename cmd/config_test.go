@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 )
@@ -19,7 +20,7 @@ func TestConfigCmd(t *testing.T) {
 			t.Setenv("HOME", t.TempDir())
 			t.Setenv("ANTHROPIC_API_KEY", tt.key)
 			var out bytes.Buffer
-			root := NewRoot()
+			root := NewRoot(readSkills(t))
 			root.SetOut(&out)
 			root.SetArgs([]string{"config"})
 			if err := root.Execute(); err != nil {
@@ -33,4 +34,14 @@ func TestConfigCmd(t *testing.T) {
 			}
 		})
 	}
+}
+
+// readSkills returns the real taxonomy, so command tests see what learners see.
+func readSkills(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile("../skills.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
 }

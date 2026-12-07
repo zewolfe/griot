@@ -48,42 +48,53 @@ func NewAnthropic(apiKey, model string, timeout time.Duration, opts ...option.Re
 
 // Next asks the model for the next step through a forced tool call.
 func (a *Anthropic) Next(ctx context.Context, resume string, turns []profile.Turn) (profile.Step, error) {
-	ctx, cancel := context.WithTimeout(ctx, a.timeout)
-	defer cancel()
-
-	// json.Marshal escapes < and >, so learner text cannot close the <data> block.
-	data, err := json.Marshal(struct {
-		Resume string         `json:"resume"`
-		Turns  []profile.Turn `json:"turns"`
-	}{resume, turns})
-	if err != nil {
-		return profile.Step{}, fmt.Errorf("encoding interview data: %w", err)
-	}
 	choice := anthropic.ToolChoiceUnionParam{OfAny: &anthropic.ToolChoiceAnyParam{}}
 	if len(turns) >= profile.MaxQuestions {
 		choice = anthropic.ToolChoiceParamOfTool(finishTool)
 	}
+	data := struct {
+		Resume string         `json:"resume"`
+		Turns  []profile.Turn `json:"turns"`
+	}{resume, turns}
+	tool, input, err := a.callTool(ctx, interviewPrompt, data, interviewTools(), choice)
+	if err != nil {
+		return profile.Step{}, err
+	}
+	step, err := parseStep(tool, input)
+	if err != nil {
+		return profile.Step{}, fmt.Errorf("%w: %w", errInvalidReply, err)
+	}
+	return step, nil
+}
+
+// callTool sends data as one delimited block and returns the first tool
+// call in the reply. Each call is bounded by the coach's timeout.
+func (a *Anthropic) callTool(ctx context.Context, system string, data any, tools []anthropic.ToolUnionParam, choice anthropic.ToolChoiceUnionParam) (string, json.RawMessage, error) {
+	ctx, cancel := context.WithTimeout(ctx, a.timeout)
+	defer cancel()
+
+	// json.Marshal escapes < and >, so learner text cannot close the <data> block.
+	encoded, err := json.Marshal(data)
+	if err != nil {
+		return "", nil, fmt.Errorf("encoding model input: %w", err)
+	}
 	msg, err := a.client.Messages.New(ctx, anthropic.MessageNewParams{
 		Model:      anthropic.Model(a.model),
-		MaxTokens:  1024,
-		System:     []anthropic.TextBlockParam{{Text: interviewPrompt}},
-		Messages:   []anthropic.MessageParam{anthropic.NewUserMessage(anthropic.NewTextBlock("<data>" + string(data) + "</data>"))},
-		Tools:      interviewTools(),
+		MaxTokens:  4096,
+		System:     []anthropic.TextBlockParam{{Text: system}},
+		Messages:   []anthropic.MessageParam{anthropic.NewUserMessage(anthropic.NewTextBlock("<data>" + string(encoded) + "</data>"))},
+		Tools:      tools,
 		ToolChoice: choice,
 	})
 	if err != nil {
-		return profile.Step{}, fmt.Errorf("calling model: %w", err)
+		return "", nil, fmt.Errorf("calling model: %w", err)
 	}
 	for _, block := range msg.Content {
 		if block.Type == "tool_use" {
-			step, err := parseStep(block.Name, block.Input)
-			if err != nil {
-				return profile.Step{}, fmt.Errorf("%w: %w", errInvalidReply, err)
-			}
-			return step, nil
+			return block.Name, block.Input, nil
 		}
 	}
-	return profile.Step{}, fmt.Errorf("%w: no tool call", errInvalidReply)
+	return "", nil, fmt.Errorf("%w: no tool call", errInvalidReply)
 }
 
 // Reason says in a few words why a model call failed, without the URL or

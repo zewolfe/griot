@@ -66,7 +66,7 @@ Copy the block below once per decision.
 - **Choice:** `config.Load(path)` with defaults < optional YAML file < `GRIOT_*` env; `UnmarshalExact` rejects unknown keys; the key comes only from `ANTHROPIC_API_KEY` as a `Secret` type that redacts itself when printed or marshalled.
 - **Why:** no package-level state, typos fail loudly, and an `api_key` in the file is an error instead of a silent leak. `GRIOT_TIMEOUT=1ms` doubles as a demo lever for the fallback.
 - **Agent's role:** agent proposed and implemented the package and tests; scope and line budget set by me.
-- **Commits:**
+- **Commits:** `69172d9` (initial commit, made before trailers were in use)
 - **Looking back:**
 
 ### D2. Profile interview: forced tool calls, stateless turns, sticky fallback
@@ -78,7 +78,7 @@ Copy the block below once per decision.
 - **Choice:** forced tool calls (`ask_question` or `finish_profile`, finish forced at 10 questions), with the resume and answers resent each turn as JSON inside one `<data>` block. On any failure the rest of the interview uses three fixed questions, and the UI says why in a few words.
 - **Why:** the termination signal is a validated tool call, never free text; JSON escaping keeps learner text inside the data block; the turn loop is a pure, tested core function. Trade-off: the model sees its earlier questions as data, not as its own turns.
 - **Agent's role:** agent designed and implemented it; I raised the line budget for tests. Its tests caught an off-by-one in the question cap and a cap that broke a late fallback.
-- **Commits:**
+- **Commits:** `a4882ce` (no `Decision:` trailer; history is not rewritten, so it is recorded here)
 - **Looking back:**
 
 ### D3. Profile is not tied to software: `background`, not `home_stack`
@@ -90,6 +90,18 @@ Copy the block below once per decision.
 - **Choice:** rename `home_stack` to `background` (free text: field, stack or craft) and neutralise the prompt, question and output. Goals outside the graph wait until the demo script runs.
 - **Why:** the rename is free before any state file exists and needs a migration after. Gap analysis still starts from skills.json, which the brief requires, so non-software goals have no target yet.
 - **Agent's role:** agent assessed the fit and proposed the options; I chose option two.
+- **Commits:** `a4882ce` (same commit as D2, no trailer)
+- **Looking back:**
+
+### D4. Gap analysis: model ranks graph skills, Go validates and decides when to ask
+
+- **When:** day 3
+- **Area:** agent feature, data
+- **Context:** each gap needs a priority, a weight and the model's confidence, and low confidence should prompt the learner for more information.
+- **Options considered:** gaps from the graph only (goal + ancestors); free-form gaps from the model; the model ranking skills from the graph, by ID, through a forced tool call.
+- **Choice:** the model returns graph skill IDs with priority (unique rank), weight 1-5, confidence 0-1 and an optional question. Go validates them, and asks the learner about gaps below 0.6 once (at most 5 questions) before a second analysis. Offline: goal + ancestors minus skills rated 3+, with no confidence shown.
+- **Why:** IDs keep the analysis inside the skill graph, as the brief requires; Go owns the threshold, so the model cannot decide whether to interrupt the learner. Model confidence is uncalibrated, so it only decides what to ask, never what is skipped.
+- **Agent's role:** agent designed and built it, and ran it end to end against a fake API. I set the requirements and raised the line budget for tests. The tests caught two bugs: a reply calling the wrong tool, or missing its gaps field, read as "no gaps found"; and the shared fallback returned a value alongside the cancel error.
 - **Commits:**
 - **Looking back:**
 

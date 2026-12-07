@@ -10,12 +10,16 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/zewolfe/griot/internal/gap"
 	"github.com/zewolfe/griot/internal/profile"
 )
 
 // State is everything griot remembers between runs.
 type State struct {
 	Profile *profile.Profile `json:"profile,omitempty"`
+	Goal    *profile.Goal    `json:"goal,omitempty"`
+	// Gaps is the last analysis for Profile and Goal; changing either clears it.
+	Gaps *gap.Analysis `json:"gaps,omitempty"`
 }
 
 // File stores State at a path.

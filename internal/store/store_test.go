@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zewolfe/griot/internal/gap"
 	"github.com/zewolfe/griot/internal/profile"
 )
 
@@ -47,7 +48,11 @@ func TestLoad(t *testing.T) {
 func TestSaveLoadRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "state.json")
 	f := NewFile(path)
-	want := State{Profile: &profile.Profile{Background: "TypeScript", YearsExperience: 8, Skills: []profile.Skill{{Name: "Docker", Level: 3}}}}
+	want := State{
+		Profile: &profile.Profile{Background: "TypeScript", YearsExperience: 8, Skills: []profile.Skill{{Name: "Docker", Level: 3}}},
+		Goal:    &profile.Goal{SkillID: 113},
+		Gaps:    &gap.Analysis{Gaps: []gap.Gap{{SkillID: 113, Priority: 1, Weight: 5, Confidence: 0.4, Reason: "Your goal.", Question: "Used it?"}}},
+	}
 	for range 2 { // the second save replaces the first
 		if err := f.Save(t.Context(), want); err != nil {
 			t.Fatalf("Save() error = %v", err)

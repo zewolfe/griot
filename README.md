@@ -85,6 +85,23 @@ The model asks one question at a time and ends the interview with your backgroun
 
 Without `ANTHROPIC_API_KEY`, or when a model call fails, times out or returns something invalid, griot says so and asks three fixed questions instead. The resume is not used offline.
 
+## Goal and gap analysis
+
+```sh
+griot goal set stack Golang   # any skill name from skills.json, ignoring case
+griot gap                     # find, rank and save the skills you are missing
+```
+
+Gap analysis starts from your goal and its ancestors in `skills.json`; the model adds other skills from the graph the goal needs and leaves out what your profile already covers. Each gap has:
+
+| Field | Meaning |
+|---|---|
+| Priority | The order to address it in, 1 first; prerequisites come before what builds on them |
+| Weight | 1 to 5: how much the goal depends on it (5 = unreachable without it) |
+| Confidence | The model's own 0 to 1 estimate that it is a real gap. Not calibrated. |
+
+When a gap's confidence is below 0.6, griot asks you about it once, then analyses again with your answers. Without the model, the gaps are your goal and its ancestors, minus skills you rated 3 or higher, shown as `offline`. A new profile or goal clears the saved analysis.
+
 ## Configuration
 
 Settings merge in rising priority: defaults, an optional YAML file, then `GRIOT_*` env vars. `griot config` shows the result.

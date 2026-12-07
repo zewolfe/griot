@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zewolfe/griot/internal/gap"
 	"github.com/zewolfe/griot/internal/profile"
 )
 
@@ -75,6 +76,11 @@ func (f *fakeInterviewer) Next(context.Context, string, []profile.Turn) (profile
 	return f.step, f.err
 }
 
+func (f *fakeInterviewer) Analyze(context.Context, gap.Input) (gap.Analysis, error) {
+	f.calls++
+	return gap.Analysis{}, f.err
+}
+
 func TestFallback(t *testing.T) {
 	errDown := errors.New("model down")
 	tests := []struct {
@@ -117,5 +123,24 @@ func TestFallback(t *testing.T) {
 				t.Errorf("OnFallback got %v, want %v", fellBack[0], errDown)
 			}
 		})
+	}
+}
+
+// TestFallbackSticksAcrossFeatures checks a gap analysis failure keeps the
+// rest of the session offline, so the learner sees one switch, not several.
+func TestFallbackSticksAcrossFeatures(t *testing.T) {
+	primary := &fakeInterviewer{err: errors.New("model down")}
+	static := &fakeInterviewer{step: profile.Step{Question: "static?"}}
+	fallbacks := 0
+	f := &Fallback{Primary: primary, Static: static, OnFallback: func(error) { fallbacks++ }}
+
+	if _, err := f.Analyze(t.Context(), gap.Input{}); err != nil {
+		t.Fatalf("Analyze() error = %v, want static result", err)
+	}
+	if step, err := f.Next(t.Context(), "", nil); err != nil || step.Question != "static?" {
+		t.Fatalf("Next() = %+v, %v; want static question", step, err)
+	}
+	if primary.calls != 1 || static.calls != 2 || fallbacks != 1 {
+		t.Errorf("primary %d, static %d, fallbacks %d; want 1, 2, 1", primary.calls, static.calls, fallbacks)
 	}
 }

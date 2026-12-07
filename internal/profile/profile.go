@@ -38,6 +38,12 @@ type Profile struct {
 	Skills          []Skill `json:"skills"`
 }
 
+// Goal is what the learner wants to learn: a skill from the skill graph.
+// shortcut: stack goals only; role and project goals come after the demo works.
+type Goal struct {
+	SkillID int `json:"skill_id"`
+}
+
 // Skill is one skill the learner rated.
 type Skill struct {
 	// shortcut: free-text name, not yet matched to skills.json; match it when gap analysis lands.
