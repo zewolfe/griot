@@ -24,7 +24,8 @@ func newGapCmd(cfg *config.Config, skills string) *cobra.Command {
 Each gap has a priority (1 = address first), a weight from %d to %d (how much the goal depends
 on it) and the model's confidence. Below %.1f confidence griot asks you about the gap once,
 then analyses again with your answers. Without the model, the gaps are your goal and its
-ancestors in the skill graph, minus skills you rated 3 or higher.`, gap.MinWeight, gap.MaxWeight, gap.ConfidenceThreshold),
+ancestors in the skill graph, minus skills you rated 3 or higher. A new analysis clears
+the saved path.`, gap.MinWeight, gap.MaxWeight, gap.ConfidenceThreshold),
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx, out := cmd.Context(), cmd.OutOrStdout()
@@ -53,7 +54,7 @@ ancestors in the skill graph, minus skills you rated 3 or higher.`, gap.MinWeigh
 			if err != nil {
 				return err
 			}
-			state.Gaps = &a
+			state.Gaps, state.Path = &a, nil
 			if err := st.Save(ctx, state); err != nil {
 				return err
 			}

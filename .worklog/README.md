@@ -102,6 +102,18 @@ Copy the block below once per decision.
 - **Choice:** the model returns graph skill IDs with priority (unique rank), weight 1-5, confidence 0-1 and an optional question. Go validates them, and asks the learner about gaps below 0.6 once (at most 5 questions) before a second analysis. Offline: goal + ancestors minus skills rated 3+, with no confidence shown.
 - **Why:** IDs keep the analysis inside the skill graph, as the brief requires; Go owns the threshold, so the model cannot decide whether to interrupt the learner. Model confidence is uncalibrated, so it only decides what to ask, never what is skipped.
 - **Agent's role:** agent designed and built it, and ran it end to end against a fake API. I set the requirements and raised the line budget for tests. The tests caught two bugs: a reply calling the wrong tool, or missing its gaps field, read as "no gaps found"; and the shared fallback returned a value alongside the cancel error.
+- **Commits:** `afe6009` (no `Decision:` trailer, recorded here)
+- **Looking back:**
+
+### D5. Learning path: one model call for the whole path, saved and then read-only
+
+- **When:** day 3
+- **Area:** agent feature, data
+- **Context:** the path must give steps, time, techniques, pitfalls and why each step, and must never be read live from the model.
+- **Options considered:** one call per gap skill, cached per skill and background (as first planned); one call for the whole path; offline-only steps from the graph.
+- **Choice:** one forced tool call returns all steps (slug, skill, minutes, why, 1-3 techniques, 1-3 pitfalls, earlier steps required). Go validates and saves it with model, prompt version and date; `griot path` then only reads it. The finish date counts half of each day's budget, the rest kept for reviews.
+- **Why:** one call keeps the steps consistent across gaps and needs one fallback. Steps are capped at 20 to keep the reply short enough for one call's 30 s timeout; not yet measured against the real API. Trade-offs: a new goal regenerates every step, not only new skills; offline steps are keyed `skill<ID>`, so progress on them will not carry over to a later online path.
+- **Agent's role:** agent designed and built it and ran it against a fake API, online, offline and with the API down. The hand runs caught an off-by-one finish date and an unordered "Builds on" list; the tests found no further code bugs. Two deliberate breaks (always rebuilding, counting hours instead of calendar days) were caught by the tests.
 - **Commits:**
 - **Looking back:**
 

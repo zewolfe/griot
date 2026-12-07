@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/zewolfe/griot/internal/gap"
+	"github.com/zewolfe/griot/internal/plan"
 	"github.com/zewolfe/griot/internal/profile"
 	"github.com/zewolfe/griot/internal/skillgraph"
 )
@@ -117,10 +118,46 @@ func (Static) Analyze(_ context.Context, in gap.Input) (gap.Analysis, error) {
 	return a, nil
 }
 
+// Generate makes one step per gap, in priority order, with the learning
+// ladder as technique. A step requires earlier steps for its ancestors.
+// shortcut: minutes are 30 per weight point, a rough guess; the model estimates per step.
+func (Static) Generate(_ context.Context, in plan.Input) (plan.Path, error) {
+	slugs := make(map[int]string, len(in.Gaps.Gaps))
+	p := plan.Path{Offline: true}
+	for _, g := range in.Gaps.Gaps {
+		s, _ := in.Graph.Get(g.SkillID)
+		step := plan.Step{
+			Slug:    fmt.Sprintf("skill%d", s.ID),
+			Title:   "Learn " + s.Name,
+			SkillID: s.ID,
+			Minutes: 30 * g.Weight,
+			Why:     g.Reason,
+			Techniques: []string{
+				"Recall: write down what you already know before reading anything.",
+				"Read: study one small worked example closely.",
+				"Write: build one small thing that uses it.",
+			},
+			Pitfalls: []string{
+				"Rereading instead of testing yourself from memory.",
+				"Starting with a project too big for one session.",
+			},
+		}
+		for _, a := range in.Graph.Ancestors(s.ID) {
+			if slug, ok := slugs[a.ID]; ok {
+				step.Requires = append(step.Requires, slug)
+			}
+		}
+		slugs[s.ID] = step.Slug
+		p.Steps = append(p.Steps, step)
+	}
+	return p, nil
+}
+
 // Coach is everything griot asks a model. Static implements it offline.
 type Coach interface {
 	profile.Interviewer
 	gap.Analyzer
+	plan.Generator
 }
 
 // Fallback uses Primary until a call fails, then Static for the rest of the
@@ -135,6 +172,11 @@ type Fallback struct {
 // Next implements profile.Interviewer.
 func (f *Fallback) Next(ctx context.Context, resume string, turns []profile.Turn) (profile.Step, error) {
 	return withFallback(ctx, f, func(c Coach) (profile.Step, error) { return c.Next(ctx, resume, turns) })
+}
+
+// Generate implements plan.Generator.
+func (f *Fallback) Generate(ctx context.Context, in plan.Input) (plan.Path, error) {
+	return withFallback(ctx, f, func(c Coach) (plan.Path, error) { return c.Generate(ctx, in) })
 }
 
 // Analyze implements gap.Analyzer.

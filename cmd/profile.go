@@ -31,7 +31,7 @@ func newProfileCmd(cfg *config.Config) *cobra.Command {
 		Long: `Build your skill profile in a short interview and save it, replacing any earlier profile.
 The model asks questions until it has your background, experience and skills.
 Without ` + config.APIKeyEnv + `, or if the model fails, griot asks three fixed questions instead.
-A new profile clears the last gap analysis.`,
+A new profile clears the saved gap analysis and path.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx, out := cmd.Context(), cmd.OutOrStdout()
@@ -53,7 +53,7 @@ A new profile clears the last gap analysis.`,
 			if err != nil {
 				return err
 			}
-			state.Profile, state.Gaps = &p, nil
+			state.Profile, state.Gaps, state.Path = &p, nil, nil
 			if err := st.Save(ctx, state); err != nil {
 				return err
 			}

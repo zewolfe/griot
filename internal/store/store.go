@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 
 	"github.com/zewolfe/griot/internal/gap"
+	"github.com/zewolfe/griot/internal/plan"
 	"github.com/zewolfe/griot/internal/profile"
 )
 
@@ -20,6 +21,8 @@ type State struct {
 	Goal    *profile.Goal    `json:"goal,omitempty"`
 	// Gaps is the last analysis for Profile and Goal; changing either clears it.
 	Gaps *gap.Analysis `json:"gaps,omitempty"`
+	// Path is built from Gaps; a new analysis clears it.
+	Path *plan.Path `json:"path,omitempty"`
 }
 
 // File stores State at a path.

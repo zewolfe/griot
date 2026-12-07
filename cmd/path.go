@@ -1,0 +1,129 @@
+package cmd
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/zewolfe/griot/internal/config"
+	"github.com/zewolfe/griot/internal/plan"
+	"github.com/zewolfe/griot/internal/skillgraph"
+	"github.com/zewolfe/griot/internal/store"
+)
+
+func newPathCmd(cfg *config.Config, skills string) *cobra.Command {
+	var minutes int
+	cmd := &cobra.Command{
+		Use:   "path",
+		Short: "Show the steps to your goal and how long they take",
+		Long: `Show the steps that close your gaps: why each comes where it does, techniques, pitfalls,
+minutes per step, total time and a finish date at your daily budget. Half of each session is
+kept for reviews, so the date is an upper bound.
+The first run builds the path from your saved gaps and saves it; later runs show the saved path.
+Run griot gap again to rebuild it. Offline, each gap becomes one step with generic techniques.`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := plan.CheckBudget(minutes); err != nil {
+				return err
+			}
+			ctx, out := cmd.Context(), cmd.OutOrStdout()
+			g, err := skillgraph.Parse([]byte(skills))
+			if err != nil {
+				return err
+			}
+			st := store.NewFile(cfg.StateFile)
+			state, err := st.Load(ctx)
+			if err != nil {
+				return err
+			}
+			if state.Profile == nil || state.Goal == nil || state.Gaps == nil {
+				return errors.New("no gap analysis yet: run griot profile, griot goal set and griot gap first")
+			}
+			goal, ok := g.Get(state.Goal.SkillID)
+			if !ok {
+				return fmt.Errorf("goal skill id %d is not in the skill graph: set a new goal", state.Goal.SkillID)
+			}
+			if len(state.Gaps.Gaps) == 0 {
+				fmt.Fprintf(out, "No gaps, so no path: you already cover %s.\n", goal.Name)
+				return nil
+			}
+
+			// Edges own the wall clock; the core only receives it.
+			now := time.Now()
+			if state.Path == nil {
+				in := plan.Input{Graph: g, Profile: *state.Profile, Goal: goal, Gaps: *state.Gaps}
+				p, err := plan.Build(ctx, newCoach(*cfg, out), in, now)
+				if err != nil {
+					return err
+				}
+				state.Path = &p
+				if err := st.Save(ctx, state); err != nil {
+					return err
+				}
+			} else if err := state.Path.Validate(*state.Gaps); err != nil {
+				return fmt.Errorf("saved path is invalid (%w): run griot gap to rebuild it", err)
+			}
+			pr, err := plan.Project(*state.Path, minutes, now)
+			if err != nil {
+				return err
+			}
+			printPath(out, g, goal, *state.Path, pr, minutes)
+			return nil
+		},
+	}
+	cmd.Flags().IntVar(&minutes, "minutes", 20, "minutes you can spend a day")
+	return cmd
+}
+
+func printPath(out io.Writer, g *skillgraph.Graph, goal skillgraph.Skill, p plan.Path, pr plan.Projection, minutes int) {
+	source := "offline"
+	if !p.Offline {
+		source = "by " + p.Model
+	}
+	steps := fmt.Sprintf("%d steps", len(p.Steps))
+	if len(p.Steps) == 1 {
+		steps = "1 step"
+	}
+	fmt.Fprintf(out, "\nPath to %s, %s (built %s, %s):\n", goal.Name, steps, source, p.CreatedAt.Format("2 Jan 2006"))
+	number := make(map[string]int, len(p.Steps))
+	for i, s := range p.Steps {
+		number[s.Slug] = i + 1
+		skill, _ := g.Get(s.SkillID)
+		fmt.Fprintf(out, "\n%d. %s  [%s, %s]\n", i+1, s.Title, skill.Name, duration(s.Minutes))
+		fmt.Fprintf(out, "   Why: %s\n", s.Why)
+		fmt.Fprintf(out, "   Techniques: %s\n", strings.Join(s.Techniques, " / "))
+		fmt.Fprintf(out, "   Pitfalls: %s\n", strings.Join(s.Pitfalls, " / "))
+		if len(s.Requires) > 0 {
+			nums := make([]int, len(s.Requires))
+			for j, r := range s.Requires {
+				nums[j] = number[r]
+			}
+			slices.Sort(nums)
+			refs := make([]string, len(nums))
+			for j, n := range nums {
+				refs[j] = strconv.Itoa(n)
+			}
+			fmt.Fprintf(out, "   Builds on: step %s\n", strings.Join(refs, ", "))
+		}
+	}
+	fmt.Fprintf(out, "\nTotal: %s. At %d min a day (%d for new steps, the rest for reviews): %d days, done by %s.\n",
+		duration(pr.TotalMinutes), minutes, pr.NewMinutesPerDay, pr.Days, pr.Finish.Format("Mon 2 Jan 2006"))
+}
+
+// duration formats minutes as "45 min" or "5 h 30 min".
+func duration(minutes int) string {
+	h, m := minutes/60, minutes%60
+	switch {
+	case h == 0:
+		return fmt.Sprintf("%d min", m)
+	case m == 0:
+		return fmt.Sprintf("%d h", h)
+	}
+	return fmt.Sprintf("%d h %d min", h, m)
+}

@@ -102,6 +102,17 @@ Gap analysis starts from your goal and its ancestors in `skills.json`; the model
 
 When a gap's confidence is below 0.6, griot asks you about it once, then analyses again with your answers. Without the model, the gaps are your goal and its ancestors, minus skills you rated 3 or higher, shown as `offline`. A new profile or goal clears the saved analysis.
 
+## Learning path
+
+```sh
+griot path                # build the path from your saved gaps, or show the saved one
+griot path --minutes 30   # project the finish date at a different daily budget
+```
+
+The model splits each gap into steps sized for a few short sessions. Each step shows why it comes at that point, 1 to 3 techniques, 1 to 3 pitfalls, its estimated minutes and the earlier steps it builds on. The path ends with the total time and a finish date: half of each day's budget is kept for reviews, so the date is an upper bound.
+
+The path is saved on first build, with the model, prompt version and date, and later runs show the saved path without calling the model. Run `griot gap` again to rebuild it. Offline, each gap becomes one step with generic techniques and a rough time estimate.
+
 ## Configuration
 
 Settings merge in rising priority: defaults, an optional YAML file, then `GRIOT_*` env vars. `griot config` shows the result.

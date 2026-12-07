@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/zewolfe/griot/internal/gap"
+	"github.com/zewolfe/griot/internal/plan"
 	"github.com/zewolfe/griot/internal/profile"
 )
 
@@ -81,6 +82,11 @@ func (f *fakeInterviewer) Analyze(context.Context, gap.Input) (gap.Analysis, err
 	return gap.Analysis{}, f.err
 }
 
+func (f *fakeInterviewer) Generate(context.Context, plan.Input) (plan.Path, error) {
+	f.calls++
+	return plan.Path{}, f.err
+}
+
 func TestFallback(t *testing.T) {
 	errDown := errors.New("model down")
 	tests := []struct {
@@ -140,7 +146,10 @@ func TestFallbackSticksAcrossFeatures(t *testing.T) {
 	if step, err := f.Next(t.Context(), "", nil); err != nil || step.Question != "static?" {
 		t.Fatalf("Next() = %+v, %v; want static question", step, err)
 	}
-	if primary.calls != 1 || static.calls != 2 || fallbacks != 1 {
-		t.Errorf("primary %d, static %d, fallbacks %d; want 1, 2, 1", primary.calls, static.calls, fallbacks)
+	if _, err := f.Generate(t.Context(), plan.Input{}); err != nil {
+		t.Fatalf("Generate() error = %v, want static result", err)
+	}
+	if primary.calls != 1 || static.calls != 3 || fallbacks != 1 {
+		t.Errorf("primary %d, static %d, fallbacks %d; want 1, 3, 1", primary.calls, static.calls, fallbacks)
 	}
 }
