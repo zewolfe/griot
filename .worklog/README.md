@@ -143,7 +143,7 @@ Copy the block below once per decision.
 - **Why:** no goroutine bridge, no change to the core, and the TUI can be replaced without touching the rest. A coach wrapper in `cmd` adds a spinner around every model call and holds coach notices until it clears. The spinner reads no input: one that quit at once left its reader behind and swallowed the next answer. Trade-off: accessible mode reads ahead on pipes, so tests feed it one byte at a time.
 - **Agent's role:** agent checked huh v2's API and the v2-only rule, built it, and drove real terminal sessions (offline, ctrl+c, model with resume picker, model failing mid-interview) through a pseudo-terminal, which is how the swallowed-keystroke bug was found. I asked for the spinner as a follow-up.
 - **Commits:** `5506c0d`
-- **Looking back:**
+- **Looking back:** with no input reader, huh's spinner still asked the terminal for its background colour, and the reply (`^[]11;rgb:…`) was printed on screen. The spinner is now our own small Bubble Tea model that sends no queries. Bubble Tea's renderer still enables the kitty keyboard protocol in every program, which terminals that support it may answer the same way.
 ### D9. Gap analysis in an editable list; edits stored on the gaps themselves
 
 - **When:** day 4

@@ -10,9 +10,7 @@ import (
 	"io"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
-	"charm.land/huh/v2/spinner"
 	"charm.land/lipgloss/v2"
 )
 
@@ -82,22 +80,6 @@ func (f Forms) PickFile(ctx context.Context, question, title string, exts []stri
 	_, faint, _ := styles()
 	lipgloss.Fprintln(f.Out, faint.Render("Picked "+path))
 	return path, nil
-}
-
-// Wait shows a spinner with title while work runs and returns work's error.
-// When the learner presses ctrl+c, work's context is cancelled.
-func (f Forms) Wait(ctx context.Context, title string, work func(context.Context) error) error {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	// No input: a spinner that quits at once can leave its reader behind,
-	// stealing the next form's keystrokes. ctrl+c still arrives as SIGINT.
-	err := spinner.New().Title(" " + title).Context(ctx).ActionWithErr(work).
-		WithInput(nil).WithOutput(f.Out).WithAccessible(f.Accessible).
-		Run()
-	if errors.Is(err, tea.ErrInterrupted) {
-		return ErrCancelled
-	}
-	return err
 }
 
 func (f Forms) run(ctx context.Context, fields ...huh.Field) error {

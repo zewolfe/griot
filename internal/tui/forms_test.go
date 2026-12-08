@@ -9,6 +9,10 @@ import (
 	"strings"
 	"testing"
 	"testing/iotest"
+
+	"charm.land/bubbles/v2/spinner"
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // accessible drives the forms with typed lines. Each prompt reads with its
@@ -138,5 +142,37 @@ func TestWait(t *testing.T) {
 				t.Errorf("output lacks the title: %q", out.String())
 			}
 		})
+	}
+}
+
+// TestWaitModel steps the spinner: it spins until the work reports back,
+// then quits and clears its line.
+func TestWaitModel(t *testing.T) {
+	errBoom := errors.New("boom")
+	m := waitModel{title: "Thinking...", spin: spinner.New()}
+	if v := ansi.Strip(m.View().Content); !strings.Contains(v, "Thinking...") {
+		t.Errorf("view while working = %q, want the title", v)
+	}
+	next, cmd := m.Update(workDone{err: errBoom})
+	m = next.(waitModel)
+	if !m.done || !errors.Is(m.err, errBoom) || cmd == nil {
+		t.Fatalf("after workDone: done %v, err %v, quit cmd %v", m.done, m.err, cmd != nil)
+	}
+	if _, ok := cmd().(tea.QuitMsg); !ok {
+		t.Error("workDone did not quit")
+	}
+	if v := m.View().Content; v != "" {
+		t.Errorf("view after done = %q, want the line cleared", v)
+	}
+}
+
+// TestWaitRuns runs the spinner program without a terminal.
+func TestWaitRuns(t *testing.T) {
+	errBoom := errors.New("boom")
+	for _, want := range []error{nil, errBoom} {
+		err := Forms{Out: &bytes.Buffer{}}.Wait(t.Context(), "Thinking...", func(context.Context) error { return want })
+		if !errors.Is(err, want) {
+			t.Errorf("Wait() = %v, want %v", err, want)
+		}
 	}
 }
