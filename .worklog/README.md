@@ -162,26 +162,22 @@ Copy the block below once per decision.
 - **Choice:** a bubbles list in `internal/tui` (generic items, no griot imports): space toggles in or out of the path, x removes, a adds from the skill graph, enter saves. Gaps carry `not_in_path` and `by_learner`; `Analysis.Edit` applies the learner's picks and validates them. The path uses `InPath()` only.
 - **Why:** each gap is a selectable item, so actions need no hand-built cursor; the full reason shows under the list because the list cuts long lines. Flags keep one source of truth, readable by old state files. Trade-off: `griot gap` again replaces the edits.
 - **Agent's role:** agent built it and drove it in a pseudo-terminal, which found a panic on the first resize and a help bar still offering "q quit". I chose the list over a viewport.
-- **Commits:**
+- **Commits:** `3f13f13`
 - **Looking back:**
 
 ---
 
-### Example
+### D10. Learning path view: a timeline list, not a drawn graph
 
-*Delete this example before you submit.*
-
-### D1. Use one shared formatter config instead of editor defaults
-
-- **When:** day 1
-- **Area:** tooling
-- **Context:** files written by the agent and by me were formatted differently, which made diffs noisy.
-- **Options considered:** rely on editor defaults; add a formatter with a config file in the repo.
-- **Choice:** a formatter with a config file, run before every commit.
-- **Why:** clean diffs make the agent's changes easier to review. Trade-off: one extra setup step.
-- **Agent's role:** I asked the agent to add the config and reformat the repo, then checked that only whitespace changed.
-- **Commits:** `a1b2c3d`, `e4f5a6b`
-- **Looking back:** same choice. I'd set it up before the first commit next time.
+- **When:** day 4
+- **Area:** interface
+- **Context:** show the path, its prerequisites and time in a terminal, and let the learner mark steps.
+- **Options considered:** a drawn dependency graph (Lip Gloss canvas); a tree; a list with time bars and prerequisite markers.
+- **Choice:** one row per step with a time bar; selecting a step marks what it builds on (^) and what builds on it (v); details and finish dates below; space marks done, through `plan.Mark`.
+- **Why:** steps can need several earlier steps, so a tree repeats them and a drawn graph needs its own layout code that breaks on resize. Text markers also work without colour. `tui` gets only keys and a refresh callback.
+- **Agent's role:** agent built it, drove it in a pseudo-terminal and broke three behaviours on purpose to check the tests. I chose the list after we weighed a graph.
+- **Commits:**
+- **Looking back:**
 
 ## Anything else
 

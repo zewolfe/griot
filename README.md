@@ -125,6 +125,8 @@ griot path --minutes 30   # project the finish date at a different daily budget
 
 The model splits each gap into steps sized for a few short sessions. Each step shows why it comes at that point, 1 to 3 techniques, 1 to 3 pitfalls, its estimated minutes and the earlier steps it builds on. The path ends with the total time and a finish date: half of each day's budget is kept for reviews, so the date is an upper bound.
 
+On a terminal, `griot path` opens the path in a view: one row per step with its time as a bar, `^` beside the steps the selected step builds on and `v` beside the steps that build on it, the selected step's details below, and the time left with both finish dates at the bottom. Space marks a step done or open and updates the dates, enter saves, esc leaves without saving. In scripts, or with `--json`, it prints as before.
+
 The path is saved on first build, with the model, prompt version and date, and later runs show the saved path without calling the model. Run `griot gap` again to rebuild it. Offline, each gap becomes one step with generic techniques and a rough time estimate.
 
 ## Progress check

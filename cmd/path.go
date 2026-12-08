@@ -16,6 +16,7 @@ import (
 	"github.com/zewolfe/griot/internal/plan"
 	"github.com/zewolfe/griot/internal/skillgraph"
 	"github.com/zewolfe/griot/internal/store"
+	"github.com/zewolfe/griot/internal/tui"
 )
 
 func newPathCmd(cfg *config.Config, skills string) *cobra.Command {
@@ -29,7 +30,10 @@ kept for reviews, so the date is an upper bound.
 The first run builds the path from your saved gaps and saves it; later runs show the saved path.
 Run griot gap again to rebuild it. Offline, each gap becomes one step with generic techniques.
 With --json, prints the same path and progress document as griot progress --json; notices
-about the model go to stderr.`,
+about the model go to stderr.
+On a terminal the path opens in a view: each step with its time as a bar, ^ marking the steps
+the selected one builds on and v the steps that build on it, its details below and the finish
+dates at the bottom. Space marks a step done or open, enter saves, esc leaves without saving.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := plan.CheckBudget(flags.minutes); err != nil {
@@ -103,6 +107,13 @@ about the model go to stderr.`,
 					return err
 				}
 				return writeJSON(out, v)
+			}
+			if forms, ok := terminalForms(cmd); ok {
+				err := showPath(ctx, forms, out, g, goal, &state, st, flags.minutes, now)
+				if errors.Is(err, tui.ErrCancelled) {
+					return errors.New("cancelled: your progress is unchanged")
+				}
+				return err
 			}
 			pr, err := plan.Project(*state.Path, flags.minutes, now)
 			if err != nil {
