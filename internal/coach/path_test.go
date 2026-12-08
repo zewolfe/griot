@@ -55,8 +55,8 @@ func TestAnthropicGenerate(t *testing.T) {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 					t.Fatalf("Generate() error = %v, want containing %q", err, tt.wantErr)
 				}
-				if Reason(err) != "its reply failed validation" {
-					t.Errorf("Reason() = %q, want a validation failure", Reason(err))
+				if !strings.HasPrefix(Reason(err), "its reply failed validation (") {
+					t.Errorf("Reason() = %q, want a validation failure with its reason", Reason(err))
 				}
 				return
 			}

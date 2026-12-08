@@ -41,22 +41,22 @@ func (a *Anthropic) Analyze(ctx context.Context, in gap.Input) (gap.Analysis, er
 	}
 	// Any other tool, or a missing gaps field, would read as "no gaps".
 	if tool != gapTool {
-		return gap.Analysis{}, fmt.Errorf("%w: unexpected tool %q", errInvalidReply, tool)
+		return gap.Analysis{}, invalid("unexpected tool %q", tool)
 	}
 	var out struct {
 		Gaps *[]gap.Gap `json:"gaps"`
 	}
 	if err := json.Unmarshal(input, &out); err != nil {
-		return gap.Analysis{}, fmt.Errorf("%w: decoding %s: %w", errInvalidReply, gapTool, err)
+		return gap.Analysis{}, invalid("decoding %s: %w", gapTool, err)
 	}
 	if out.Gaps == nil {
-		return gap.Analysis{}, fmt.Errorf("%w: %s has no gaps field", errInvalidReply, gapTool)
+		return gap.Analysis{}, invalid("%s has no gaps field", gapTool)
 	}
 	// Only gaps are taken, so the model cannot claim the analysis is offline.
 	result := gap.Analysis{Gaps: *out.Gaps}
 	// Validate here too, so a bad reply triggers the fallback instead of failing the command.
 	if err := result.Validate(in.Graph); err != nil {
-		return gap.Analysis{}, fmt.Errorf("%w: %w", errInvalidReply, err)
+		return gap.Analysis{}, invalid("%w", err)
 	}
 	return result, nil
 }

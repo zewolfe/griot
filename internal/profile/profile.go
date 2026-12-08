@@ -24,7 +24,11 @@ const (
 )
 
 const (
-	maxNameLen = 64
+	// MaxNameLen bounds a skill name.
+	MaxNameLen = 64
+	// MaxBackgroundLen bounds the background, a short description rather
+	// than a name, such as "backend and platform engineering in Go".
+	MaxBackgroundLen = 200
 	// MaxYears bounds years of experience.
 	MaxYears = 60
 )
@@ -53,7 +57,7 @@ type Skill struct {
 
 // Validate rejects profiles a coach or the state file could hand us malformed.
 func (p Profile) Validate() error {
-	if err := CheckName(p.Background); err != nil {
+	if err := CheckBackground(p.Background); err != nil {
 		return fmt.Errorf("background: %w", err)
 	}
 	if p.YearsExperience < 0 || p.YearsExperience > MaxYears {
@@ -85,12 +89,17 @@ func CheckSkills(skills []Skill) error {
 }
 
 // CheckName rejects empty, overlong or control-character names.
-func CheckName(s string) error {
+func CheckName(s string) error { return checkField(s, MaxNameLen) }
+
+// CheckBackground rejects an empty, overlong or control-character background.
+func CheckBackground(s string) error { return checkField(s, MaxBackgroundLen) }
+
+func checkField(s string, maxLen int) error {
 	if strings.TrimSpace(s) == "" {
-		return errors.New("name is empty")
+		return errors.New("empty")
 	}
-	if len(s) > maxNameLen {
-		return fmt.Errorf("name longer than %d bytes", maxNameLen)
+	if len(s) > maxLen {
+		return fmt.Errorf("longer than %d bytes", maxLen)
 	}
 	return CheckText(s)
 }

@@ -26,7 +26,7 @@ func staticQuestions() []staticQuestion {
 	return []staticQuestion{
 		{"What field, stack or craft do you know best? (e.g. TypeScript backend, analog electronics)", func(p *profile.Profile, a string) error {
 			p.Background = a
-			return profile.CheckName(a)
+			return profile.CheckBackground(a)
 		}},
 		{"How many years of professional experience do you have? (a whole number)", func(p *profile.Profile, a string) error {
 			n, err := strconv.Atoi(a)

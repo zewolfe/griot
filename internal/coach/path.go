@@ -54,18 +54,18 @@ func (a *Anthropic) Generate(ctx context.Context, in plan.Input) (plan.Path, err
 		return plan.Path{}, err
 	}
 	if tool != pathTool {
-		return plan.Path{}, fmt.Errorf("%w: unexpected tool %q", errInvalidReply, tool)
+		return plan.Path{}, invalid("unexpected tool %q", tool)
 	}
 	var out struct {
 		Steps []plan.Step `json:"steps"`
 	}
 	if err := json.Unmarshal(input, &out); err != nil {
-		return plan.Path{}, fmt.Errorf("%w: decoding %s: %w", errInvalidReply, pathTool, err)
+		return plan.Path{}, invalid("decoding %s: %w", pathTool, err)
 	}
 	// Only steps are taken from the reply; provenance comes from griot.
 	p := plan.Path{Steps: out.Steps, Model: a.model, PromptVersion: pathPromptVersion}
 	if err := p.Validate(in.Gaps); err != nil {
-		return plan.Path{}, fmt.Errorf("%w: %w", errInvalidReply, err)
+		return plan.Path{}, invalid("%w", err)
 	}
 	return p, nil
 }

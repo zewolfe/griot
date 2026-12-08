@@ -19,7 +19,12 @@ func TestValidate(t *testing.T) {
 	}{
 		{"valid", func(*Profile) {}, ""},
 		{"empty background", func(p *Profile) { p.Background = " " }, "background"},
-		{"long name", func(p *Profile) { p.Background = strings.Repeat("a", 65) }, "longer than"},
+		{"long background", func(p *Profile) { p.Background = strings.Repeat("a", MaxBackgroundLen+1) }, "background: longer than 200 bytes"},
+		// A real-looking background that the old 64-byte limit rejected in a live interview.
+		{"descriptive background", func(p *Profile) {
+			p.Background = "Backend and platform engineering, mostly Go and Kubernetes, with some Java and TypeScript/React"
+		}, ""},
+		{"long skill name", func(p *Profile) { p.Skills[0].Name = strings.Repeat("a", MaxNameLen+1) }, "skill: longer than 64 bytes"},
 		{"terminal escape", func(p *Profile) { p.Skills[0].Name = "Go\x1b[2J" }, "control"},
 		{"negative years", func(p *Profile) { p.YearsExperience = -1 }, "years"},
 		{"too many years", func(p *Profile) { p.YearsExperience = MaxYears + 1 }, "years"},

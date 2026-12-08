@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
@@ -159,13 +160,19 @@ func TestReason(t *testing.T) {
 		{"timeout", fmt.Errorf("calling model: %w", context.DeadlineExceeded), "timed out"},
 		{"api error", fmt.Errorf("calling model: %w", &anthropic.Error{StatusCode: 500}), "the API answered 500 Internal Server Error"},
 		{"overloaded, no status text", fmt.Errorf("calling model: %w", &anthropic.Error{StatusCode: 529}), "the API answered 529"},
-		{"invalid reply", fmt.Errorf("%w: no tool call", errInvalidReply), "failed validation"},
+		{"invalid reply says why", fmt.Errorf("calling: %w", invalid("model profile: %w", errors.New("background: longer than 200 bytes"))),
+			"its reply failed validation (model profile: background: longer than 200 bytes)"},
+		{"long reason is cut", invalid("unexpected tool %q", strings.Repeat("é", 300)), "...)"},
 		{"network", errors.New("dial tcp: connection refused"), "could not be reached"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := Reason(tt.err); !strings.HasSuffix(got, tt.want) {
+			got := Reason(tt.err)
+			if !strings.HasSuffix(got, tt.want) {
 				t.Errorf("Reason() = %q, want ending %q", got, tt.want)
+			}
+			if !utf8.ValidString(got) || utf8.RuneCountInString(got) > maxReasonLen+40 {
+				t.Errorf("Reason() is %d runes or splits a character: %q", utf8.RuneCountInString(got), got)
 			}
 		})
 	}
