@@ -35,11 +35,11 @@ The first command should list the commits for that decision. The second should s
 
 | | |
 |---|---|
-| Stack you built in | |
-| Interface (API, CLI, UI, other) | |
-| Coding agent(s) and model(s) | |
-| LLM used in the agent feature | |
-| Extensions built, if any | |
+| Stack you built in | Go 1.26: Cobra, Viper, Bubble Tea v2, Bubbles, Lip Gloss v2, huh, Anthropic Go SDK |
+| Interface (API, CLI, UI, other) | CLI with interactive terminal screens; `--json` output for path and progress |
+| Coding agent(s) and model(s) | pi coding agent with Claude Opus 5.5 (`claude-opus-5-5`) |
+| LLM used in the agent feature | Claude Sonnet 5.5 (`claude-sonnet-5-5`, set with `GRIOT_MODEL`); also tested with `claude-sonnet-4-6` |
+| Extensions built, if any | Terminal UI (interview forms with a resume picker, editable gap list, path view, progress screen); `today` daily sessions with spaced reviews and `--now`; JSON output; lost-progress tracking |
 
 ## Decisions
 
