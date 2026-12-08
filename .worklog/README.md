@@ -150,6 +150,18 @@ Copy the block below once per decision.
 - **Choice:** `internal/tui` imports only Charm v2 libraries and the standard library. `Forms.Ask` has the `AskFunc` shape, so the interview core is unchanged; `PickFile` takes a validation function from `cmd`. `cmd` uses the forms only when stdin and stdout are terminals.
 - **Why:** no goroutine bridge, no change to the core, and the TUI can be replaced without touching the rest. A coach wrapper in `cmd` adds a spinner around every model call and holds coach notices until it clears. The spinner reads no input: one that quit at once left its reader behind and swallowed the next answer. Trade-off: accessible mode reads ahead on pipes, so tests feed it one byte at a time.
 - **Agent's role:** agent checked huh v2's API and the v2-only rule, built it, and drove real terminal sessions (offline, ctrl+c, model with resume picker, model failing mid-interview) through a pseudo-terminal, which is how the swallowed-keystroke bug was found. I asked for the spinner as a follow-up.
+- **Commits:** `5506c0d`
+- **Looking back:**
+
+### D9. Gap analysis in an editable list; edits stored on the gaps themselves
+
+- **When:** day 4
+- **Area:** interface, data
+- **Context:** the brief requires adding and removing skills in the gap analysis; the learner also wants to choose which gaps go into the path.
+- **Options considered:** a viewport showing the table; a bubbles list. For storage: separate override lists applied to each analysis, or flags on each gap.
+- **Choice:** a bubbles list in `internal/tui` (generic items, no griot imports): space toggles in or out of the path, x removes, a adds from the skill graph, enter saves. Gaps carry `not_in_path` and `by_learner`; `Analysis.Edit` applies the learner's picks and validates them. The path uses `InPath()` only.
+- **Why:** each gap is a selectable item, so actions need no hand-built cursor; the full reason shows under the list because the list cuts long lines. Flags keep one source of truth, readable by old state files. Trade-off: `griot gap` again replaces the edits.
+- **Agent's role:** agent built it and drove it in a pseudo-terminal, which found a panic on the first resize and a help bar still offering "q quit". I chose the list over a viewport.
 - **Commits:**
 - **Looking back:**
 

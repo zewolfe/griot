@@ -102,7 +102,19 @@ Gap analysis starts from your goal and its ancestors in `skills.json`; the model
 | Weight | 1 to 5: how much the goal depends on it (5 = unreachable without it) |
 | Confidence | The model's own 0 to 1 estimate that it is a real gap. Not calibrated. |
 
-When a gap's confidence is below 0.6, griot asks you about it once, then analyses again with your answers. Without the model, the gaps are your goal and its ancestors, minus skills you rated 3 or higher, shown as `offline`. A new profile or goal clears the saved analysis.
+When a gap's confidence is below 0.6, griot asks you about it once, then analyses again with your answers.
+
+On a terminal, the result opens in a list, and `griot gap edit` reopens it later:
+
+| Key | Does |
+|---|---|
+| space | Put the selected gap in or out of your learning path (`[x]` = in) |
+| x | Remove the gap |
+| a | Add any skill from `skills.json`; type `/` to search, enter to add |
+| enter | Save |
+| esc | Leave without saving |
+
+The full reason, and any open question, for the selected gap shows under the list. Gaps you add are marked "added by you" with a middle weight. Saving a change clears the saved path, and `griot path` builds the new one from the gaps in your path only. Running `griot gap` again replaces your edits with a new analysis. Without the model, the gaps are your goal and its ancestors, minus skills you rated 3 or higher, shown as `offline`. A new profile or goal clears the saved analysis.
 
 ## Learning path
 

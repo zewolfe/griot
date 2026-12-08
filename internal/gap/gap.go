@@ -38,6 +38,10 @@ type Gap struct {
 	Reason     string  `json:"reason"`
 	// Question would settle a low-confidence gap.
 	Question string `json:"question,omitempty"`
+	// NotInPath keeps the gap on record but out of the learning path.
+	NotInPath bool `json:"not_in_path,omitempty"`
+	// ByLearner marks a gap the learner added, not the analyser.
+	ByLearner bool `json:"by_learner,omitempty"`
 }
 
 // Analysis is the full set of gaps, sorted by priority.
@@ -92,6 +96,50 @@ func run(ctx context.Context, an Analyzer, in Input) (Analysis, error) {
 	}
 	slices.SortFunc(a.Gaps, func(x, y Gap) int { return cmp.Compare(x.Priority, y.Priority) })
 	return a, nil
+}
+
+// InPath returns the gaps the learning path should cover.
+func (a Analysis) InPath() Analysis {
+	out := Analysis{Offline: a.Offline}
+	for _, g := range a.Gaps {
+		if !g.NotInPath {
+			out.Gaps = append(out.Gaps, g)
+		}
+	}
+	return out
+}
+
+// Pick is one skill the learner keeps or adds, and whether it is in the path.
+type Pick struct {
+	SkillID int
+	InPath  bool
+}
+
+// learnerWeight is the middle of the scale: griot cannot judge a skill the
+// learner added, so it neither stresses nor plays it down.
+const learnerWeight = 3
+
+// Edit applies the learner's picks, in order: gaps left out of picks are
+// removed, picked skills that were not gaps are added as learner gaps, and
+// priorities follow the order of picks.
+func (a Analysis) Edit(g *skillgraph.Graph, picks []Pick) (Analysis, error) {
+	existing := make(map[int]Gap, len(a.Gaps))
+	for _, gp := range a.Gaps {
+		existing[gp.SkillID] = gp
+	}
+	out := Analysis{Offline: a.Offline, Gaps: make([]Gap, 0, len(picks))}
+	for i, p := range picks {
+		gp, ok := existing[p.SkillID]
+		if !ok {
+			gp = Gap{SkillID: p.SkillID, Weight: learnerWeight, Confidence: 1, Reason: "Added by you.", ByLearner: true}
+		}
+		gp.Priority, gp.NotInPath = i+1, !p.InPath
+		out.Gaps = append(out.Gaps, gp)
+	}
+	if err := out.Validate(g); err != nil {
+		return Analysis{}, fmt.Errorf("editing gaps: %w", err)
+	}
+	return out, nil
 }
 
 // Questions returns what to ask about gaps below the threshold, most

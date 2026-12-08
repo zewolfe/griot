@@ -59,7 +59,9 @@ about the model go to stderr.`,
 			}
 			// Edges own the wall clock; the core only receives it.
 			now := time.Now()
-			if len(state.Gaps.Gaps) == 0 {
+			// The path covers only the gaps the learner kept in it.
+			inPath := state.Gaps.InPath()
+			if len(inPath.Gaps) == 0 {
 				if flags.json { // an empty, complete path
 					v, err := newPathView(g, goal, plan.Path{}, progressOf(state), flags.minutes, now)
 					if err != nil {
@@ -67,11 +69,15 @@ about the model go to stderr.`,
 					}
 					return writeJSON(out, v)
 				}
-				fmt.Fprintf(out, "No gaps, so no path: you already cover %s.\n", goal.Name)
+				if len(state.Gaps.Gaps) == 0 {
+					fmt.Fprintf(out, "No gaps, so no path: you already cover %s.\n", goal.Name)
+				} else {
+					fmt.Fprintln(out, "No gaps are in your path: griot gap edit puts them back.")
+				}
 				return nil
 			}
 			if state.Path == nil {
-				in := plan.Input{Graph: g, Profile: *state.Profile, Goal: goal, Gaps: *state.Gaps}
+				in := plan.Input{Graph: g, Profile: *state.Profile, Goal: goal, Gaps: inPath}
 				// A spinner would draw over JSON on stdout, so JSON mode gets none.
 				// Choose before building: building a coach can print a notice.
 				var c coach.Coach
@@ -88,7 +94,7 @@ about the model go to stderr.`,
 				if err := st.Save(ctx, state); err != nil {
 					return err
 				}
-			} else if err := state.Path.Validate(*state.Gaps); err != nil {
+			} else if err := state.Path.Validate(inPath); err != nil {
 				return fmt.Errorf("saved path is invalid (%w): run griot gap to rebuild it", err)
 			}
 			if flags.json {

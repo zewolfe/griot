@@ -111,7 +111,7 @@ func loadPath(ctx context.Context, cfg *config.Config, skills string) (*skillgra
 	if state.Path == nil || state.Gaps == nil || state.Goal == nil {
 		return fail(errors.New("no path yet: run griot path first"))
 	}
-	if err := state.Path.Validate(*state.Gaps); err != nil {
+	if err := state.Path.Validate(state.Gaps.InPath()); err != nil {
 		return fail(fmt.Errorf("saved path is invalid (%w): run griot gap to rebuild it", err))
 	}
 	goal, ok := g.Get(state.Goal.SkillID)

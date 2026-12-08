@@ -127,19 +127,19 @@ func TestGapCmd(t *testing.T) {
 		{name: "goal not in graph", state: "{" + testProfile + `,"goal":{"skill_id":4242}}`, wantErr: "skill id 4242 is not in the skill graph"},
 		{
 			name: "offline", state: "{" + testProfile + "," + nextGoal + "}",
-			wantOut:  []string{"Offline:", "Gaps to Next.js, saved:", "1  Next.js  5/5     offline"},
+			wantOut:  []string{"Offline:", "Gaps to Next.js, saved:", "1  Next.js  yes      5/5     offline"},
 			wantGaps: 1,
 		},
 		{
 			name: "low confidence asks, then reanalyses", state: "{" + testProfile + "," + nextGoal + "}",
 			model: [2]string{"gaps.json", "gaps_confident.json"}, input: "Yes, three years of hooks.\n",
-			wantOut:  []string{"unsure about some gaps", "Have you built React components with hooks?", "Next.js  5/5     0.90"},
+			wantOut:  []string{"unsure about some gaps", "Have you built React components with hooks?", "Next.js  yes      5/5     0.90"},
 			wantGaps: 1,
 		},
 		{
 			name: "still unsure is marked low", state: "{" + testProfile + "," + nextGoal + "}",
 			model: [2]string{"gaps.json", "gaps.json"}, input: "Not sure.\n",
-			wantOut:  []string{"React.js  4/5     0.40 (low)"},
+			wantOut:  []string{"React.js  yes      4/5     0.40 (low)"},
 			wantGaps: 2,
 		},
 		{
