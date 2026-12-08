@@ -154,6 +154,9 @@ type Estimate struct {
 	ActualFinish time.Time
 	// DaysSinceUpdate is how stale the actual pace is.
 	DaysSinceUpdate int
+	// ExpectedMinutes is how much of the path the planned pace would have
+	// covered by now, counting the day the path was built as day one.
+	ExpectedMinutes int
 }
 
 // EstimateLeft re-estimates time to completion for the steps not done.
@@ -178,6 +181,8 @@ func EstimateLeft(p Path, items []Item, pr Progress, dailyMinutes int, now time.
 		return Estimate{}, err
 	}
 	est.Planned = planned
+	sinceBuilt := calendarDays(p.CreatedAt, now) + 1
+	est.ExpectedMinutes = min(max(sinceBuilt, 0)*planned.NewMinutesPerDay, est.DoneMinutes+est.LeftMinutes)
 	if pr.UpdatedAt.IsZero() || paced == 0 {
 		return est, nil
 	}

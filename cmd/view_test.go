@@ -35,7 +35,7 @@ func TestJSONOutput(t *testing.T) {
 			name: "progress, nothing done", state: state(testProfile, nextGoal, modelGaps, twoSteps), args: []string{"progress", "--json"},
 			check: func(t *testing.T, v map[string]any) {
 				keys := slices.Sorted(maps.Keys(v))
-				want := []string{"actual", "built_at", "complete", "daily_minutes", "done_minutes", "goal", "left_minutes", "lost", "model", "offline", "planned", "steps"}
+				want := []string{"actual", "built_at", "complete", "daily_minutes", "done_minutes", "expected_minutes", "goal", "left_minutes", "lost", "model", "offline", "planned", "steps"}
 				if !slices.Equal(keys, want) {
 					t.Errorf("keys = %v, want %v", keys, want)
 				}

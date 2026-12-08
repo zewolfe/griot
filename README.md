@@ -140,6 +140,8 @@ griot undone 2            # open a step again; mark it done later for a new date
 
 `griot progress` shows two finish dates for the steps left: at your planned pace (half your daily `--minutes`, the rest kept for reviews) and at the pace you have actually kept. Your pace is the step minutes you marked done per day, from the day the path was built to your last update, and the output says how long ago that update was. The next step is the first open one whose earlier steps are done.
 
+On a terminal, `griot progress` opens a progress screen: a **You** bar (step minutes done) next to a **Plan** bar (where the planned pace would be by today) with how far ahead or behind you are, both paces side by side, and the next step with a technique to try. Space marks the next step done, `u` undoes, enter saves and esc leaves without saving. `griot done` and `undone` stay one-shot commands.
+
 Progress is saved by step slug, so it is kept when `griot gap` rebuilds the path. Finished steps the new path no longer has are listed as lost by `griot path` and `griot progress`; they count as done again if a later path brings them back, and `griot undone <slug>` clears one.
 
 ### JSON output
@@ -153,6 +155,7 @@ Progress is saved by step slug, so it is kept when `griot gap` rebuilds the path
 | `steps[]` | `number`, `slug`, `title`, `skill`, `skill_id`, `minutes`, `why`, `techniques[]`, `pitfalls[]`, `requires[]` (slugs), `done`, `done_at` (when done), `next` |
 | `lost[]` | `slug`, `title`, `done_at` of finished steps the path no longer has; `[]` when none |
 | `done_minutes`, `left_minutes`, `complete` | Totals |
+| `expected_minutes` | Where the planned pace would be by today, counting the day the path was built as day one |
 | `planned` | `minutes_per_day`, `days`, `finish` (YYYY-MM-DD); `null` when complete |
 | `actual` | The same plus `last_update` and `days_since_update`; `null` until your pace is measured |
 

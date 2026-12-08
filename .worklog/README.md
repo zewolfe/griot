@@ -176,6 +176,18 @@ Copy the block below once per decision.
 - **Choice:** one row per step with a time bar; selecting a step marks what it builds on (^) and what builds on it (v); details and finish dates below; space marks done, through `plan.Mark`.
 - **Why:** steps can need several earlier steps, so a tree repeats them and a drawn graph needs its own layout code that breaks on resize. Text markers also work without colour. `tui` gets only keys and a refresh callback.
 - **Agent's role:** agent built it, drove it in a pseudo-terminal and broke three behaviours on purpose to check the tests. I chose the list after we weighed a graph.
+- **Commits:** `cabda56` (no `Decision:` trailer, recorded here)
+- **Looking back:**
+
+### D11. Progress screen: You and Plan bars instead of a second list
+
+- **When:** day 4
+- **Area:** interface
+- **Context:** the progress check must say what is done, what is next and whether the pace holds; the path view already lists the steps.
+- **Options considered:** another list; a viewport; a plain table; bars, a pace table and a next-step card.
+- **Choice:** two `bubbles/progress` bars (done vs where the plan would be by today), a Lip Gloss table of both paces, and a next card; space marks the next step done, u undoes from in-memory snapshots, enter saves.
+- **Why:** the bars answer "am I behind" at a glance; undo restores the exact earlier state, including the date pace is measured to. `tui` gets plain numbers, text and a callback.
+- **Agent's role:** agent recommended and built it, checked it in a pseudo-terminal, and broke two behaviours on purpose to check the tests.
 - **Commits:**
 - **Looking back:**
 

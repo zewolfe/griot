@@ -23,7 +23,9 @@ type pathView struct {
 	Lost          []plan.LostStep `json:"lost"`
 	DoneMinutes   int             `json:"done_minutes"`
 	LeftMinutes   int             `json:"left_minutes"`
-	Complete      bool            `json:"complete"`
+	// ExpectedMinutes is where the planned pace would be by today.
+	ExpectedMinutes int  `json:"expected_minutes"`
+	Complete        bool `json:"complete"`
 	// Planned is null once the path is complete.
 	Planned *paceView `json:"planned"`
 	// Actual is null until a step is done after the path was built.
@@ -58,6 +60,7 @@ func newPathView(g *skillgraph.Graph, goal skillgraph.Skill, p plan.Path, pr pla
 		Goal: goal.Name, Offline: p.Offline, Model: p.Model, PromptVersion: p.PromptVersion, BuiltAt: p.CreatedAt,
 		DailyMinutes: minutes, Steps: make([]stepView, len(items)), Lost: plan.Lost(p, pr),
 		DoneMinutes: est.DoneMinutes, LeftMinutes: est.LeftMinutes, Complete: est.LeftMinutes == 0,
+		ExpectedMinutes: est.ExpectedMinutes,
 	}
 	if v.Lost == nil {
 		v.Lost = []plan.LostStep{} // an empty array, not null, so UIs need no null check

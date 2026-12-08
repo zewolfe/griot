@@ -130,28 +130,31 @@ func TestEstimateLeft(t *testing.T) {
 		wantDays   int
 		wantFinish string
 		wantStale  int
+		// wantExpected is 10 planned minutes per day, from the day the path was built.
+		wantExpected int
 	}{
-		{name: "nothing done", now: created, wantLeft: 180, wantPlan: 18},
+		{name: "nothing done", now: created, wantLeft: 180, wantPlan: 18, wantExpected: 10},
+		{name: "plan cannot pass the whole path", now: at(30), wantLeft: 180, wantPlan: 18, wantExpected: 180},
 		{
 			name: "same day counts as one day", progress: done(created, "s.a"), now: created,
-			wantDone: 60, wantLeft: 120, wantPlan: 12, wantPace: 60, wantDays: 2, wantFinish: "2026-12-08",
+			wantDone: 60, wantLeft: 120, wantPlan: 12, wantPace: 60, wantDays: 2, wantFinish: "2026-12-08", wantExpected: 10,
 		},
 		{
 			name: "slower than planned", progress: done(at(11), "s.a"), now: at(11),
-			wantDone: 60, wantLeft: 120, wantPlan: 12, wantPace: 5, wantDays: 24, wantFinish: "2027-01-10",
+			wantDone: 60, wantLeft: 120, wantPlan: 12, wantPace: 5, wantDays: 24, wantFinish: "2027-01-10", wantExpected: 120,
 		},
 		{
 			// The pace stops at the last update; the dates start from now.
 			name: "stale update", progress: done(at(2), "s.a"), now: at(9),
-			wantDone: 60, wantLeft: 120, wantPlan: 12, wantPace: 20, wantDays: 6, wantFinish: "2026-12-21", wantStale: 7,
+			wantDone: 60, wantLeft: 120, wantPlan: 12, wantPace: 20, wantDays: 6, wantFinish: "2026-12-21", wantStale: 7, wantExpected: 100,
 		},
 		{
 			name: "step from an earlier path does not count toward pace", progress: done(at(-3), "s.a"), now: created,
-			wantDone: 60, wantLeft: 120, wantPlan: 12,
+			wantDone: 60, wantLeft: 120, wantPlan: 12, wantExpected: 10,
 		},
 		{
 			name: "all done", progress: done(at(1), "s.a", "s.b", "s.c"), now: at(1),
-			wantDone: 180, wantLeft: 0, wantPlan: 0, wantPace: 90,
+			wantDone: 180, wantLeft: 0, wantPlan: 0, wantPace: 90, wantExpected: 20,
 		},
 	}
 	for _, tt := range tests {
@@ -164,6 +167,9 @@ func TestEstimateLeft(t *testing.T) {
 			finish := ""
 			if !est.ActualFinish.IsZero() {
 				finish = est.ActualFinish.Format(time.DateOnly)
+			}
+			if est.ExpectedMinutes != tt.wantExpected {
+				t.Errorf("ExpectedMinutes = %d, want %d", est.ExpectedMinutes, tt.wantExpected)
 			}
 			if est.DoneMinutes != tt.wantDone || est.LeftMinutes != tt.wantLeft || est.Planned.Days != tt.wantPlan ||
 				est.ActualPerDay != tt.wantPace || est.ActualDays != tt.wantDays || finish != tt.wantFinish || est.DaysSinceUpdate != tt.wantStale {

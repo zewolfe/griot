@@ -13,6 +13,7 @@ import (
 	"github.com/zewolfe/griot/internal/plan"
 	"github.com/zewolfe/griot/internal/skillgraph"
 	"github.com/zewolfe/griot/internal/store"
+	"github.com/zewolfe/griot/internal/tui"
 )
 
 // viewFlags are the output flags shared by path, progress, done and undone.
@@ -35,7 +36,10 @@ func newProgressCmd(cfg *config.Config, skills string) *cobra.Command {
 finish dates: at your planned daily budget, and at the pace you have actually kept. Your pace is
 the step minutes you marked done per day, from the day the path was built to your last update.
 Finished steps that a rebuilt path no longer has are listed as lost.
-Mark steps with griot done and griot undone.`,
+Mark steps with griot done and griot undone.
+On a terminal this opens a progress screen: You and Plan bars (where the planned pace would be
+by today), both paces side by side, and the next step. Space marks the next step done, u undoes,
+enter saves and esc leaves without saving.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runMark(cmd, cfg, skills, flags, nil, true)
@@ -82,6 +86,12 @@ func runMark(cmd *cobra.Command, cfg *config.Config, skills string, flags viewFl
 		if err := recordMarks(ctx, st, &state, refs, done, now); err != nil {
 			return err
 		}
+	} else if forms, ok := terminalForms(cmd); ok && !flags.json {
+		err := showProgress(ctx, forms, out, g, goal, &state, st, flags.minutes, now)
+		if errors.Is(err, tui.ErrCancelled) {
+			return errors.New("cancelled: your progress is unchanged")
+		}
+		return err
 	}
 	v, err := newPathView(g, goal, *state.Path, progressOf(state), flags.minutes, now)
 	if err != nil {
