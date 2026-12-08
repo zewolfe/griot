@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
 
 	"github.com/zewolfe/griot/internal/coach"
@@ -110,9 +111,10 @@ func terminalForms(cmd *cobra.Command) (tui.Forms, bool) {
 	return tui.Forms{In: in, Out: out, AnswerLimit: maxAnswerBytes}, true
 }
 
+// isTerminal asks the terminal driver, not the file mode: /dev/null is a
+// character device too, but no terminal.
 func isTerminal(f *os.File) bool {
-	info, err := f.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
+	return term.IsTerminal(f.Fd())
 }
 
 // cancelled turns a cancelled form into a plain message.

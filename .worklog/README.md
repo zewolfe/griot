@@ -56,7 +56,6 @@ Copy the block below once per decision.
 - **Agent's role:** what you asked your coding agent to do here, and where you steered, corrected or overruled it
 - **Commits:** short hashes of the commits tagged `Decision: D1`, filled in as you go
 - **Looking back:** would you decide the same way? What would you change with more time?
-
 ### D1. Config: Viper instance, file + env, API key from env only
 
 - **When:** day 1
@@ -68,7 +67,6 @@ Copy the block below once per decision.
 - **Agent's role:** agent proposed and implemented the package and tests; scope and line budget set by me.
 - **Commits:** `69172d9` (initial commit, made before trailers were in use)
 - **Looking back:**
-
 ### D2. Profile interview: forced tool calls, stateless turns, sticky fallback
 
 - **When:** day 2
@@ -80,7 +78,6 @@ Copy the block below once per decision.
 - **Agent's role:** agent designed and implemented it; I raised the line budget for tests. Its tests caught an off-by-one in the question cap and a cap that broke a late fallback.
 - **Commits:** `a4882ce` (no `Decision:` trailer; history is not rewritten, so it is recorded here)
 - **Looking back:**
-
 ### D3. Profile is not tied to software: `background`, not `home_stack`
 
 - **When:** day 3
@@ -92,7 +89,6 @@ Copy the block below once per decision.
 - **Agent's role:** agent assessed the fit and proposed the options; I chose option two.
 - **Commits:** `a4882ce` (same commit as D2, no trailer)
 - **Looking back:**
-
 ### D4. Gap analysis: model ranks graph skills, Go validates and decides when to ask
 
 - **When:** day 3
@@ -104,7 +100,6 @@ Copy the block below once per decision.
 - **Agent's role:** agent designed and built it, and ran it end to end against a fake API. I set the requirements and raised the line budget for tests. The tests caught two bugs: a reply calling the wrong tool, or missing its gaps field, read as "no gaps found"; and the shared fallback returned a value alongside the cancel error.
 - **Commits:** `afe6009` (no `Decision:` trailer, recorded here)
 - **Looking back:**
-
 ### D5. Learning path: one model call for the whole path, saved and then read-only
 
 - **When:** day 3
@@ -116,7 +111,6 @@ Copy the block below once per decision.
 - **Agent's role:** agent designed and built it and ran it against a fake API, online, offline and with the API down. The hand runs caught an off-by-one finish date and an unordered "Builds on" list; the tests found no further code bugs. Two deliberate breaks (always rebuilding, counting hours instead of calendar days) were caught by the tests.
 - **Commits:** `e977091`
 - **Looking back:**
-
 ### D6. Progress check: steps marked done by the learner, pace measured to the last update
 
 - **When:** day 3
@@ -128,7 +122,6 @@ Copy the block below once per decision.
 - **Agent's role:** agent designed and built it and ran it end to end offline. The tests found no code bugs; two deliberate breaks (pace measured to today, overwriting a step's done date) were caught.
 - **Commits:** `59e6fb7`
 - **Looking back:**
-
 ### D7. One JSON document for path and progress; lost steps kept, not deleted
 
 - **When:** day 3
@@ -140,7 +133,6 @@ Copy the block below once per decision.
 - **Agent's role:** agent designed and built it and ran it end to end, including a simulated rebuild. Two deliberate breaks (notices on stdout, `lost` as null) were caught by the tests.
 - **Commits:** `fa6e607`
 - **Looking back:**
-
 ### D8. Terminal UI: huh forms in a package that knows nothing about griot
 
 - **When:** day 3
@@ -152,7 +144,6 @@ Copy the block below once per decision.
 - **Agent's role:** agent checked huh v2's API and the v2-only rule, built it, and drove real terminal sessions (offline, ctrl+c, model with resume picker, model failing mid-interview) through a pseudo-terminal, which is how the swallowed-keystroke bug was found. I asked for the spinner as a follow-up.
 - **Commits:** `5506c0d`
 - **Looking back:**
-
 ### D9. Gap analysis in an editable list; edits stored on the gaps themselves
 
 - **When:** day 4
@@ -166,7 +157,6 @@ Copy the block below once per decision.
 - **Looking back:**
 
 ---
-
 ### D10. Learning path view: a timeline list, not a drawn graph
 
 - **When:** day 4
@@ -178,7 +168,6 @@ Copy the block below once per decision.
 - **Agent's role:** agent built it, drove it in a pseudo-terminal and broke three behaviours on purpose to check the tests. I chose the list after we weighed a graph.
 - **Commits:** `cabda56` (no `Decision:` trailer, recorded here)
 - **Looking back:**
-
 ### D11. Progress screen: You and Plan bars instead of a second list
 
 - **When:** day 4
@@ -188,6 +177,17 @@ Copy the block below once per decision.
 - **Choice:** two `bubbles/progress` bars (done vs where the plan would be by today), a Lip Gloss table of both paces, and a next card; space marks the next step done, u undoes from in-memory snapshots, enter saves.
 - **Why:** the bars answer "am I behind" at a glance; undo restores the exact earlier state, including the date pace is measured to. `tui` gets plain numbers, text and a callback.
 - **Agent's role:** agent recommended and built it, checked it in a pseudo-terminal, and broke two behaviours on purpose to check the tests.
+- **Commits:** `9e274d8` (no `Decision:` trailer, recorded here)
+- **Looking back:**
+### D12. Today's session: spaced reviews in half the budget, rest on the next step
+
+- **When:** day 4
+- **Area:** scheduling
+- **Context:** `today --minutes 20` must fit the budget, keep reviews to half of it, and survive missed days; the spacing values were an open question.
+- **Options considered:** reviews with their own budget; a review backlog after missed days; reviews capped at half, overflow moved on, waits counted from the last actual review.
+- **Choice:** 3-minute recall reviews at 1, 3, 7 and 14 days (retained after four), most overdue first in at most half the budget; the rest goes to the next step. `--now +2d` replays missed days; `griot reviewed` records reviews.
+- **Why:** the session never grows, and a late review restarts its wait, so missed days stretch the gaps instead of piling up work. Pure functions with the time passed in, so tests use a fixed clock.
+- **Agent's role:** agent built and tested it, broke four rules on purpose to check the tests, and found that `/dev/null` passed as a terminal.
 - **Commits:**
 - **Looking back:**
 

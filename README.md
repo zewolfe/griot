@@ -159,6 +159,16 @@ Progress is saved by step slug, so it is kept when `griot gap` rebuilds the path
 | `planned` | `minutes_per_day`, `days`, `finish` (YYYY-MM-DD); `null` when complete |
 | `actual` | The same plus `last_update` and `days_since_update`; `null` until your pace is measured |
 
+## Today's session
+
+```sh
+griot today --minutes 20             # due reviews first, then the next step
+griot today --minutes 20 --now +2d   # what the session looks like two days from now
+griot reviewed 1 2                   # record that you recalled steps 1 and 2
+```
+
+A finished step comes back for a 3-minute recall review 1, 3, 7 and 14 days after it was done, each wait counted from the last review; after four reviews it is retained. Due reviews take at most half the session, most overdue first, and the rest of the time goes to the next step, so a session never exceeds `--minutes`. Reviews that do not fit move to the next session: a missed day stretches the gaps between reviews instead of doubling the next session. Under 6 minutes there is no room for a review. `--now` takes `+Nd` or a date, on `today` and `reviewed`.
+
 ## Configuration
 
 Settings merge in rising priority: defaults, an optional YAML file, then `GRIOT_*` env vars. `griot config` shows the result.

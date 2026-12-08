@@ -24,6 +24,8 @@ type Progress struct {
 type Done struct {
 	At    time.Time `json:"at"`
 	Title string    `json:"title"`
+	// Reviews are when the learner recalled the step again, oldest first.
+	Reviews []time.Time `json:"reviews,omitempty"`
 }
 
 // UnmarshalJSON also reads the first format, a bare timestamp, so state
@@ -181,14 +183,14 @@ func EstimateLeft(p Path, items []Item, pr Progress, dailyMinutes int, now time.
 		return Estimate{}, err
 	}
 	est.Planned = planned
-	sinceBuilt := calendarDays(p.CreatedAt, now) + 1
+	sinceBuilt := CalendarDays(p.CreatedAt, now) + 1
 	est.ExpectedMinutes = min(max(sinceBuilt, 0)*planned.NewMinutesPerDay, est.DoneMinutes+est.LeftMinutes)
 	if pr.UpdatedAt.IsZero() || paced == 0 {
 		return est, nil
 	}
-	est.DaysSinceUpdate = calendarDays(pr.UpdatedAt, now)
+	est.DaysSinceUpdate = CalendarDays(pr.UpdatedAt, now)
 	// Count both the first and the last day: a step done on day one is one day of work.
-	est.ActualPerDay = float64(paced) / float64(calendarDays(p.CreatedAt, pr.UpdatedAt)+1)
+	est.ActualPerDay = float64(paced) / float64(CalendarDays(p.CreatedAt, pr.UpdatedAt)+1)
 	if est.LeftMinutes > 0 {
 		est.ActualDays = int(math.Ceil(float64(est.LeftMinutes) / est.ActualPerDay))
 		est.ActualFinish = now.AddDate(0, 0, est.ActualDays-1)
@@ -196,9 +198,9 @@ func EstimateLeft(p Path, items []Item, pr Progress, dailyMinutes int, now time.
 	return est, nil
 }
 
-// calendarDays counts date changes from a to b in a's location, so a DST
+// CalendarDays counts date changes from a to b in a's location, so a DST
 // change or a late-night session does not skew the count.
-func calendarDays(a, b time.Time) int {
+func CalendarDays(a, b time.Time) int {
 	b = b.In(a.Location())
 	da := time.Date(a.Year(), a.Month(), a.Day(), 0, 0, 0, 0, time.UTC)
 	db := time.Date(b.Year(), b.Month(), b.Day(), 0, 0, 0, 0, time.UTC)

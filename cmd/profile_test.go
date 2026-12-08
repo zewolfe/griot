@@ -118,6 +118,11 @@ func TestTerminalForms(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer file.Close()
+	devNull, err := os.OpenFile(os.DevNull, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer devNull.Close()
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -132,6 +137,7 @@ func TestTerminalForms(t *testing.T) {
 		{"in-memory", strings.NewReader(""), &bytes.Buffer{}},
 		{"regular file", file, file},
 		{"pipe", r, w},
+		{"/dev/null, a character device but no terminal", devNull, devNull},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

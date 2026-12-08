@@ -46,7 +46,7 @@ func Load(path string) (Config, error) {
 		return Config{}, fmt.Errorf("finding config dir: %w", err)
 	}
 	v := viper.New()
-	v.SetDefault("model", "claude-sonnet-4-5")
+	v.SetDefault("model", "claude-sonnet-5-5")
 	v.SetDefault("timeout", 30*time.Second)
 	v.SetDefault("state_file", filepath.Join(dir, "griot", "state.json"))
 	v.SetEnvPrefix("GRIOT")

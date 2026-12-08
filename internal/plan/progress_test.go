@@ -3,6 +3,7 @@ package plan
 import (
 	"encoding/json"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -103,7 +104,7 @@ func TestMarkDoneSteps(t *testing.T) {
 				t.Errorf("added %v, updated %v; want %v, %v", added, pr.UpdatedAt, tt.wantAdded, tt.wantUpdated)
 			}
 			for slug, d := range tt.progress.Done {
-				if pr.Done[slug] != d {
+				if !reflect.DeepEqual(pr.Done[slug], d) {
 					t.Errorf("%s done = %+v, want kept as %+v", slug, pr.Done[slug], d)
 				}
 			}
@@ -204,8 +205,8 @@ func TestCalendarDays(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := calendarDays(tt.a, tt.b); got != tt.want {
-				t.Errorf("calendarDays() = %d, want %d", got, tt.want)
+			if got := CalendarDays(tt.a, tt.b); got != tt.want {
+				t.Errorf("CalendarDays() = %d, want %d", got, tt.want)
 			}
 		})
 	}
