@@ -175,7 +175,7 @@ Settings merge in rising priority: defaults, an optional YAML file, then `GRIOT_
 
 | Key | Env var | Default |
 |---|---|---|
-| `model` | `GRIOT_MODEL` | `claude-sonnet-4-5` |
+| `model` | `GRIOT_MODEL` | `claude-sonnet-5-5` |
 | `timeout` | `GRIOT_TIMEOUT` | `30s` (per model call, then the static coach takes over) |
 | `state_file` | `GRIOT_STATE_FILE` | `<user config dir>/griot/state.json` |
 

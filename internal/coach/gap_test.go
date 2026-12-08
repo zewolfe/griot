@@ -123,8 +123,8 @@ func TestAnthropicAnalyzeRequest(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &req); err != nil || len(req.Messages) != 1 {
 		t.Fatalf("decoding request: %v, %s", err, body)
 	}
-	if req.ToolChoice.Type != "tool" || req.ToolChoice.Name != gapTool {
-		t.Errorf("tool_choice = %+v, want forced %s", req.ToolChoice, gapTool)
+	if req.ToolChoice.Type != "auto" {
+		t.Errorf("tool_choice = %+v, want auto", req.ToolChoice)
 	}
 	text := req.Messages[0].Content[0].Text
 	if strings.Count(text, "</data>") != 1 || !strings.HasSuffix(text, "</data>") {

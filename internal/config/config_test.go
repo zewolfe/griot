@@ -22,7 +22,7 @@ func TestLoad(t *testing.T) {
 	}{
 		{
 			name: "defaults without file",
-			want: Config{Model: "claude-sonnet-4-5", Timeout: 30 * time.Second, StateFile: "XDG/griot/state.json"},
+			want: Config{Model: "claude-sonnet-5-5", Timeout: 30 * time.Second, StateFile: "XDG/griot/state.json"},
 		},
 		{
 			name: "file overrides defaults",
@@ -38,7 +38,7 @@ func TestLoad(t *testing.T) {
 		{
 			name: "api key from env",
 			env:  map[string]string{APIKeyEnv: "sk-test"},
-			want: Config{Model: "claude-sonnet-4-5", Timeout: 30 * time.Second, StateFile: "XDG/griot/state.json", APIKey: "sk-test"},
+			want: Config{Model: "claude-sonnet-5-5", Timeout: 30 * time.Second, StateFile: "XDG/griot/state.json", APIKey: "sk-test"},
 		},
 		{name: "api key in file rejected", file: "api_key: sk-test\n", wantErr: "api_key"},
 		{name: "unknown key rejected", file: "modle: x\n", wantErr: "modle"},

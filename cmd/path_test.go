@@ -57,11 +57,11 @@ func TestPathCmd(t *testing.T) {
 			name: "model build is saved", state: state(testProfile, nextGoal, modelGaps),
 			setup: func(t *testing.T) { fakeModel(t, "path.json", "path.json") },
 			wantOut: []string{
-				"3 steps (built by claude-sonnet-4-5", "1. Components, props and JSX  [React.js, 1 h]",
+				"3 steps (built by claude-sonnet-5-5", "1. Components, props and JSX  [React.js, 1 h]",
 				"Pitfalls: Using hooks in a server component / Treating it like a single-page app",
 				"Builds on: step 1, 2", "Total: 4 h 30 min. At 20 min a day (10 for new steps, the rest for reviews): 27 days",
 			},
-			wantSlug: "react.components", wantModel: "claude-sonnet-4-5",
+			wantSlug: "react.components", wantModel: "claude-sonnet-5-5",
 		},
 		{
 			name: "budget changes the projection", state: state(testProfile, nextGoal, savedGaps, savedPath), args: []string{"--minutes", "60"},

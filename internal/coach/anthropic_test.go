@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -80,15 +81,16 @@ func TestAnthropicNext(t *testing.T) {
 }
 
 // TestAnthropicRequest checks what is sent: the key in a header, learner text
-// escaped inside the data block, and a forced finish at the question limit.
+// escaped inside the data block, an auto tool choice (some models reject a
+// forced one), and only the finish tool at the question limit.
 func TestAnthropicRequest(t *testing.T) {
 	tests := []struct {
-		name       string
-		turns      int
-		wantChoice string
+		name      string
+		turns     int
+		wantTools []string
 	}{
-		{"model chooses", 1, `"tool_choice":{"type":"any"}`},
-		{"finish forced at limit", profile.MaxQuestions, `"tool_choice":{"name":"finish_profile","type":"tool"}`},
+		{"model chooses", 1, []string{askTool, finishTool}},
+		{"only finish at the limit", profile.MaxQuestions, []string{finishTool}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -110,7 +112,12 @@ func TestAnthropicRequest(t *testing.T) {
 				t.Errorf("X-Api-Key = %q", key)
 			}
 			var req struct {
-				Messages []struct{ Content []struct{ Text string } }
+				Messages   []struct{ Content []struct{ Text string } }
+				ToolChoice struct {
+					Type     string
+					Parallel bool `json:"disable_parallel_tool_use"`
+				} `json:"tool_choice"`
+				Tools []struct{ Name string }
 			}
 			if err := json.Unmarshal([]byte(body), &req); err != nil || len(req.Messages) != 1 {
 				t.Fatalf("decoding request: %v, %s", err, body)
@@ -118,8 +125,12 @@ func TestAnthropicRequest(t *testing.T) {
 			if text := req.Messages[0].Content[0].Text; strings.Count(text, "</data>") != 1 || !strings.HasSuffix(text, "</data>") {
 				t.Errorf("learner text closed the data block early: %s", text)
 			}
-			if !strings.Contains(body, tt.wantChoice) {
-				t.Errorf("request lacks %s: %s", tt.wantChoice, body)
+			var tools []string
+			for _, tool := range req.Tools {
+				tools = append(tools, tool.Name)
+			}
+			if req.ToolChoice.Type != "auto" || !req.ToolChoice.Parallel || !slices.Equal(tools, tt.wantTools) {
+				t.Errorf("tool_choice %+v, tools %v; want auto without parallel calls, tools %v", req.ToolChoice, tools, tt.wantTools)
 			}
 		})
 	}

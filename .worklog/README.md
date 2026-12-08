@@ -77,7 +77,7 @@ Copy the block below once per decision.
 - **Why:** the termination signal is a validated tool call, never free text; JSON escaping keeps learner text inside the data block; the turn loop is a pure, tested core function. Trade-off: the model sees its earlier questions as data, not as its own turns.
 - **Agent's role:** agent designed and implemented it; I raised the line budget for tests. Its tests caught an off-by-one in the question cap and a cap that broke a late fallback.
 - **Commits:** `a4882ce` (no `Decision:` trailer; history is not rewritten, so it is recorded here)
-- **Looking back:**
+- **Looking back:** `claude-sonnet-5-5` rejects a forced `tool_choice` (400), which broke all three model calls (D2, D4, D5) on the first live test. They now use `auto` with one tool call allowed, the prompt asks for a tool call, and the interview offers only `finish_profile` at its limit; validation already treated a text reply as a failure. Hand-written fixtures could not catch this, so I would run one live call per feature earlier next time.
 ### D3. Profile is not tied to software: `background`, not `home_stack`
 
 - **When:** day 3

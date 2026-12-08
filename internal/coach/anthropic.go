@@ -46,17 +46,14 @@ func NewAnthropic(apiKey, model string, timeout time.Duration, opts ...option.Re
 	return &Anthropic{client: anthropic.NewClient(opts...), model: model, timeout: timeout}
 }
 
-// Next asks the model for the next step through a forced tool call.
+// Next asks the model for the next step through a tool call.
 func (a *Anthropic) Next(ctx context.Context, resume string, turns []profile.Turn) (profile.Step, error) {
-	choice := anthropic.ToolChoiceUnionParam{OfAny: &anthropic.ToolChoiceAnyParam{}}
-	if len(turns) >= profile.MaxQuestions {
-		choice = anthropic.ToolChoiceParamOfTool(finishTool)
-	}
 	data := struct {
 		Resume string         `json:"resume"`
 		Turns  []profile.Turn `json:"turns"`
 	}{resume, turns}
-	tool, input, err := a.callTool(ctx, interviewPrompt, data, interviewTools(), choice)
+	// At the limit only the finish tool is offered, so finishing is the only valid reply.
+	tool, input, err := a.callTool(ctx, interviewPrompt, data, interviewTools(len(turns) >= profile.MaxQuestions))
 	if err != nil {
 		return profile.Step{}, err
 	}
@@ -69,7 +66,11 @@ func (a *Anthropic) Next(ctx context.Context, resume string, turns []profile.Tur
 
 // callTool sends data as one delimited block and returns the first tool
 // call in the reply. Each call is bounded by the coach's timeout.
-func (a *Anthropic) callTool(ctx context.Context, system string, data any, tools []anthropic.ToolUnionParam, choice anthropic.ToolChoiceUnionParam) (string, json.RawMessage, error) {
+//
+// Some models reject a forced tool_choice, so the choice is auto and the
+// prompt asks for a tool call; a reply without one fails validation and
+// falls back like any other bad reply.
+func (a *Anthropic) callTool(ctx context.Context, system string, data any, tools []anthropic.ToolUnionParam) (string, json.RawMessage, error) {
 	ctx, cancel := context.WithTimeout(ctx, a.timeout)
 	defer cancel()
 
@@ -81,10 +82,10 @@ func (a *Anthropic) callTool(ctx context.Context, system string, data any, tools
 	msg, err := a.client.Messages.New(ctx, anthropic.MessageNewParams{
 		Model:      anthropic.Model(a.model),
 		MaxTokens:  4096,
-		System:     []anthropic.TextBlockParam{{Text: system}},
+		System:     []anthropic.TextBlockParam{{Text: system + "\nReply only by calling one of the tools, never with text."}},
 		Messages:   []anthropic.MessageParam{anthropic.NewUserMessage(anthropic.NewTextBlock("<data>" + string(encoded) + "</data>"))},
 		Tools:      tools,
-		ToolChoice: choice,
+		ToolChoice: anthropic.ToolChoiceUnionParam{OfAuto: &anthropic.ToolChoiceAutoParam{DisableParallelToolUse: anthropic.Bool(true)}},
 	})
 	if err != nil {
 		return "", nil, fmt.Errorf("calling model: %w", err)
@@ -144,7 +145,9 @@ func parseStep(tool string, input json.RawMessage) (profile.Step, error) {
 	return profile.Step{}, fmt.Errorf("unknown tool %q", tool)
 }
 
-func interviewTools() []anthropic.ToolUnionParam {
+// interviewTools offers ask and finish, or only finish once the interview is
+// at its question limit.
+func interviewTools(finishOnly bool) []anthropic.ToolUnionParam {
 	ask := anthropic.ToolUnionParamOfTool(anthropic.ToolInputSchemaParam{
 		Properties: map[string]any{"question": map[string]any{"type": "string"}},
 		Required:   []string{"question"},
@@ -167,5 +170,8 @@ func interviewTools() []anthropic.ToolUnionParam {
 		Required: []string{"background", "years_experience", "skills"},
 	}, finishTool)
 	finish.OfTool.Description = anthropic.String("End the interview with the finished profile.")
+	if finishOnly {
+		return []anthropic.ToolUnionParam{finish}
+	}
 	return []anthropic.ToolUnionParam{ask, finish}
 }
