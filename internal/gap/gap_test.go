@@ -3,6 +3,7 @@ package gap
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -160,4 +161,137 @@ func TestAnalyze(t *testing.T) {
 			t.Errorf("Questions() = %d, want cap %d", len(got), maxQuestions)
 		}
 	})
+}
+
+// edited is an analysis for Next.js with a reason, a question and a gap out
+// of the path, so tests can see what an edit keeps.
+func edited() Analysis {
+	return Analysis{Gaps: []Gap{
+		{SkillID: 113, Priority: 1, Weight: 5, Confidence: 0.9, Reason: "Your goal."},
+		{SkillID: 9, Priority: 2, Weight: 4, Confidence: 0.4, Reason: "Next.js is built on React.", Question: "Used React?"},
+		{SkillID: 7, Priority: 3, Weight: 3, Confidence: 0.8, Reason: "Under it all.", NotInPath: true},
+	}}
+}
+
+func TestEdit(t *testing.T) {
+	learnerNode := Gap{SkillID: 33, Weight: learnerWeight, Confidence: 1, Reason: "Added by you.", ByLearner: true}
+	tests := []struct {
+		name    string
+		start   Analysis
+		picks   []Pick
+		want    []Gap // full gaps, priorities included
+		wantErr string
+	}{
+		{
+			name:  "same picks keep every field",
+			start: edited(),
+			picks: []Pick{{113, true}, {9, true}, {7, false}},
+			want:  edited().Gaps,
+		},
+		{
+			name:  "priorities follow the order of picks",
+			start: edited(),
+			picks: []Pick{{9, true}, {113, true}, {7, false}},
+			want:  []Gap{withPriority(edited().Gaps[1], 1), withPriority(edited().Gaps[0], 2), edited().Gaps[2]},
+		},
+		{
+			name:  "in and out of the path",
+			start: edited(),
+			picks: []Pick{{113, false}, {9, true}, {7, true}},
+			want:  []Gap{withOut(edited().Gaps[0], true), edited().Gaps[1], withOut(edited().Gaps[2], false)},
+		},
+		{
+			name:  "a removed gap goes and the rest renumber",
+			start: edited(),
+			picks: []Pick{{113, true}, {7, false}},
+			want:  []Gap{edited().Gaps[0], withPriority(edited().Gaps[2], 2)},
+		},
+		{
+			name:  "an added skill becomes a learner gap",
+			start: edited(),
+			picks: []Pick{{113, true}, {33, true}},
+			want:  []Gap{edited().Gaps[0], withPriority(learnerNode, 2)},
+		},
+		{
+			name:  "an added skill can start out of the path",
+			start: edited(),
+			picks: []Pick{{33, false}},
+			want:  []Gap{withOut(withPriority(learnerNode, 1), true)},
+		},
+		{
+			name:  "a learner gap stays a learner gap in a later edit",
+			start: Analysis{Gaps: []Gap{withPriority(learnerNode, 1)}},
+			picks: []Pick{{113, true}, {33, true}},
+			want:  []Gap{{SkillID: 113, Priority: 1, Weight: learnerWeight, Confidence: 1, Reason: "Added by you.", ByLearner: true}, withPriority(learnerNode, 2)},
+		},
+		{name: "no picks leaves no gaps", start: edited(), picks: nil, want: []Gap{}},
+		{name: "a skill picked twice", start: edited(), picks: []Pick{{9, true}, {9, false}}, wantErr: "listed twice"},
+		{name: "a skill not in the graph", start: edited(), picks: []Pick{{4242, true}}, wantErr: "not in the skill graph"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			before := tt.start.Gaps
+			snapshot := slices.Clone(before)
+			got, err := tt.start.Edit(testGraph(t), tt.picks)
+			if !slices.Equal(before, snapshot) {
+				t.Errorf("Edit changed the caller's gaps: %+v", before)
+			}
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("Edit() error = %v, want containing %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Edit() error = %v", err)
+			}
+			if !slices.Equal(got.Gaps, tt.want) {
+				t.Errorf("Edit() =\n  %+v\nwant\n  %+v", got.Gaps, tt.want)
+			}
+		})
+	}
+}
+
+func withPriority(g Gap, p int) Gap { g.Priority = p; return g }
+func withOut(g Gap, out bool) Gap   { g.NotInPath = out; return g }
+
+// TestEditLimits checks the 15-gap cap and that an offline analysis stays offline.
+func TestEditLimits(t *testing.T) {
+	var skills []string
+	for id := 1; id <= MaxGaps+1; id++ {
+		skills = append(skills, fmt.Sprintf(`{"id":%d,"name":"S%d"}`, id, id))
+	}
+	g, err := skillgraph.Parse([]byte("[" + strings.Join(skills, ",") + "]"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var picks []Pick
+	for id := 1; id <= MaxGaps; id++ {
+		picks = append(picks, Pick{id, true})
+	}
+	offline := Analysis{Offline: true}
+	a, err := offline.Edit(g, picks)
+	if err != nil || len(a.Gaps) != MaxGaps || !a.Offline {
+		t.Fatalf("Edit() with %d picks = %d gaps, offline %v, %v; want all kept, offline", MaxGaps, len(a.Gaps), a.Offline, err)
+	}
+	if _, err := offline.Edit(g, append(picks, Pick{MaxGaps + 1, true})); err == nil || !strings.Contains(err.Error(), "more than") {
+		t.Errorf("Edit() with %d picks error = %v, want the cap", MaxGaps+1, err)
+	}
+}
+
+func TestInPath(t *testing.T) {
+	a := edited()
+	a.Offline = true
+	got := a.InPath()
+	var ids []int
+	for _, g := range got.Gaps {
+		ids = append(ids, g.SkillID)
+	}
+	if !slices.Equal(ids, []int{113, 9}) || !got.Offline {
+		t.Errorf("InPath() = %v, offline %v; want [113 9] in order, offline", ids, got.Offline)
+	}
+	allOut := Analysis{Gaps: []Gap{withOut(gp(9, 1, 1), true)}}
+	if got := allOut.InPath(); len(got.Gaps) != 0 {
+		t.Errorf("InPath() with every gap out = %+v, want none", got.Gaps)
+	}
 }
