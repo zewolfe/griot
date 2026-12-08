@@ -1,182 +1,222 @@
-# Go beyond your stack  
+# griot
 
-**Build learning paths in an unfamiliar stack**
+griot is a command-line coach for learning a new skill in short daily sessions. Tell it what you already know and what you want to learn; it finds the gaps, plans the steps to close them with how long each takes, and fits each day's work into the minutes you have, reviews included.
 
-This repo contains the info to get you started with this challenge and submit your solution.
+**Built in Go** (1.26), with Cobra and Viper for the CLI and config, Bubble Tea v2, Bubbles and Lip Gloss v2 and huh for the terminal UI, and the Anthropic Go SDK for the model. It works without a model too: every model call has an offline fallback.
 
-Questions go to the [#hackathon-2026](https://proxify.slack.com/archives/C0CM2646JDD) channel in the network Slack.
+## What it does
 
-## Your distance and stacks
+| Capability | Command | What you get |
+|---|---|---|
+| Skill profile | `griot profile`, `griot goal set` | A short interview, optionally reading your resume first, that saves your background, years of experience, skills rated 1 to 5, and your goal |
+| Gap analysis | `griot gap`, `griot gap edit` | The skills you are missing for the goal, starting from the skill graph in `skills.json`, each with a priority, weight and confidence; you can add, remove and leave out gaps |
+| Learning path | `griot path` | Steps that close the gaps, with why each comes where it does, techniques, pitfalls, minutes per step, total time and a finish date |
+| Progress check | `griot progress`, `griot done`, `griot undone` | What is done, what is next, time left, and finish dates at your planned pace and at the pace you have kept; steps a rebuilt path drops are listed as lost |
+| Daily session | `griot today`, `griot reviewed` | Today's plan within your minutes: spaced reviews of finished steps first, then the next step |
 
-Your distance (close, medium, or far) and available stacks are on your dashboard in the Proxify Hackathons app. Pick one stack for your solution and start building with it.
+## Quick start
 
-## In this repo
+You need Go 1.26 or later. An Anthropic API key is optional.
 
-- **`README.md`**: the one you and your agents are reading now.
-- **`skills.json`:** the skill graph, a simplified version of Proxify's skill taxonomy.
-- **`.worklog/README.md`:** the work log template.
-- **`STACK_TIERS.md`:** the stack tiers table, showing the stacks in each distance for every home stack.
+```sh
+git clone https://github.com/zewolfe/griot && cd griot
+go build -o griot .              # or: go run . <command>
 
-Clone this repo, then copy these files into your own new repository and build there. You can't push to this one. Your first commit in your own repository comes after kick-off.
+export ANTHROPIC_API_KEY=...     # optional; without it griot runs offline
+```
 
-## What you need
+A first session, end to end:
 
-You need git and a coding agent signed in with your own account.
+```sh
+./griot profile --resume resume.md    # interview; the resume is optional
+./griot goal set stack Golang         # any skill name in skills.json
+./griot gap                           # find and edit your gaps
+./griot path --minutes 20             # build the path and see when you will finish
+./griot today --minutes 20            # what to do today
+./griot done 1                        # mark step 1 done
+./griot progress                      # where you stand, at both paces
+./griot today --minutes 20 --now +2d  # two days later: reviews come back, still 20 minutes
+```
 
-**Never keep a secret.** No keys, tokens or `.env` values in your repo, your logs or the data your service stores.
+On a terminal, `profile`, `gap`, `path` and `progress` open interactive screens. In scripts, or when output is piped, the same commands print plain text, and `path`, `progress`, `done` and `undone` can print JSON.
 
-## The five core capabilities of your solution
+## How it works
 
-All five core capabilities must be shown working on screen in your demo.
+```
+profile ──> goal ──> gap analysis ──> learning path ──> today's session
+ interview   skill     graph skills,    steps, minutes,    reviews + next step
+ (+resume)   graph     ranked by the    techniques,        in your daily budget
+                       model, edited    pitfalls
+                       by you              │
+                                           └──> progress: done, next, pace
+```
 
-| Capability | It must |
-|---|---|
-| Skill profile | Store skills, levels, experience and goal (a role, a project or a new stack) of users. |
-| Gap analysis | List the skills missing for the goal, starting from the skill graph. Additional skills can be added or removed. |
-| Learning path | Show the path to achieve the missing skills. |
-| Progress check | Tell when a step is done, what comes next, and what happens if the path changes. |
-| Agent feature | Show how the use of LLM/agent changes the experience. |
+- **The skill graph is the starting point.** `skills.json` is a taxonomy of 100 skills with parents. Your goal is one of them, and gap analysis begins from the goal and its ancestors. The model may add other skills from the graph, but only by their ID, so every gap stays inside the graph. The file is validated when it loads (duplicate IDs or names, unknown parents and cycles are rejected) and is never edited.
+- **The model does the judgement; Go decides.** Each model call returns a tool call with a fixed shape: the next interview question or the finished profile, the ranked gaps, or the path's steps. griot validates every field before using it: ranges, unique ranks, skill IDs that exist, step slugs, prerequisites that come earlier, text lengths and control characters. Thresholds are Go's, not the model's: griot asks you about gaps whose confidence is below 0.6, and the model's confidence never removes a gap by itself.
+- **Your text stays data.** Your answers and resume reach the model inside a delimited, JSON-escaped data block, never as instructions, and answers and resumes are size-capped.
+- **Saved, then read.** The profile, goal, gaps, path and progress live in one JSON state file. The path is built once and saved with the model, prompt version and date; later commands read the saved path and never a live model reply. Progress is stored by step slug, so it survives a rebuilt path for every step the new path keeps.
+- **Time is passed in.** Planning and scheduling are pure functions that receive the current time, so tests use a fixed clock and `--now` can replay missed days.
 
-Judges score every entry the same way. Your video must show the five core capabilities working. Then we score how idiomatic your code is in the stack you built in, and how well your agent feature works, including when an LLM call fails.
+## Using griot
 
-## Extensions
-
-Done with the five core capabilities? Go further with features of your own, and show each one in your video. Extensions don't add points, but if two shortlisted entries are tied, the one with more extensions wins.
-
-## Interface and running it
-
-- Any interface works: API, command line or UI.
-- Your README explains how to run it locally.
-
-## Submission checklist
-
-| Item | What we need |
-|---|---|
-| Repository | A link to your code in your own public repository. |
-| README | Names the stack you built in and explains how to run the service locally. |
-| Stack | The stack you built in, entered in the submission form. |
-| Demo video | Up to 3 minutes, screen recording only. All five core capabilities running on screen. Host it anywhere (YouTube, Vimeo, Loom) and send the link. |
-| Decision log | Your main decisions and why you made them. Use the template, keep it under 200 lines, and be kind to the humans that will read it. |
-| Agent files | Your agent configuration as it lives in your repo (for example AGENTS.md, hooks, plugins, a `.claude` folder), plus any session logs your tool keeps. There's no set format. Remove paths, emails and account IDs from your logs before you submit. |
-| Git history | Keep it as it is: don't squash, rebase or force-push. |
-
-If your tool keeps no session logs, you can still submit your solution. The downside is that your agentic engineering practice will not be reviewed.
-
-## Where to submit
-
-Submit using the challenge page in the Proxify Hackathons app, **before Wed 9 Dec, 09:00 CET**. Results come on Mon 14 Dec, 12:00 CET.
-
-## Rules reminder
-
-- Solo.
-- No client code or client data in your repo, your video or your examples.
-- Your first commit comes after kick-off. Public templates, generators, libraries, plugins, and skills are fine; your own earlier code isn't, unless it's a public plugin or skill you wrote that other people already use.
-- Build in one of the stacks that was assigned based on your distance tier. Solutions built in a different stack are discarded.
-- Deadline: Wed 9 Dec, 09:00 CET.
-
-## Skill profile
+### Skill profile
 
 ```sh
 griot profile                      # interview, then save the profile
 griot profile --resume resume.md   # the model reads your resume first and skips what it answers
+griot goal set stack Golang        # your goal: any skill in skills.json, ignoring case
 ```
 
-The model asks one question at a time and ends the interview with your background (the field, stack or craft you know best), years of experience and skills rated 1 (heard of it) to 5 (could teach it). The profile is saved to `state_file` only when the interview finishes, replacing any earlier one. The resume must be plain text or Markdown, at most 64 KB.
+The model asks one question at a time, up to ten, and ends the interview with your background (the field, stack or craft you know best), years of experience and skills rated 1 (heard of it) to 5 (could teach it). The profile is saved only when the interview finishes. The resume must be plain text or Markdown, at most 64 KB.
 
-Without `ANTHROPIC_API_KEY`, or when a model call fails, times out or returns something invalid, griot says so and asks three fixed questions instead. The resume is not used offline.
+On a terminal the interview opens with a welcome, each question is a form (enter submits, ctrl+c cancels without saving), and without `--resume` griot offers a file picker for your resume. A spinner shows while the model works. A new profile or goal clears the saved gap analysis and path.
 
-On a terminal, `griot profile` opens with a welcome, shows each question as a form (enter submits, ctrl+c cancels without saving) and keeps the questions and answers on screen. Without `--resume` and with a model available, it first offers a file picker for a `.txt`, `.md` or `.markdown` resume; a file that is too large or not text is reported in the picker. While the model works, a spinner says what it is doing (on `profile`, `gap` and `path`, but not with `--json`); if the model fails meanwhile, the switch to offline is announced once the spinner clears. When input or output is not a terminal, such as in scripts, griot uses plain line prompts and no spinner.
-
-## Goal and gap analysis
+### Gap analysis
 
 ```sh
-griot goal set stack Golang   # any skill name from skills.json, ignoring case
-griot gap                     # find, rank and save the skills you are missing
+griot gap        # analyse, then edit the result
+griot gap edit   # edit the saved gaps later, without calling the model
 ```
 
-Gap analysis starts from your goal and its ancestors in `skills.json`; the model adds other skills from the graph the goal needs and leaves out what your profile already covers. Each gap has:
+Each gap has a **priority** (1 is first; prerequisites come before what builds on them), a **weight** from 1 to 5 (how much the goal depends on it) and the model's **confidence** from 0 to 1 that it is a real gap for you. Confidence is the model's own estimate and is not calibrated. When it is below 0.6, griot asks you about that gap once and analyses again with your answer.
 
-| Field | Meaning |
-|---|---|
-| Priority | The order to address it in, 1 first; prerequisites come before what builds on them |
-| Weight | 1 to 5: how much the goal depends on it (5 = unreachable without it) |
-| Confidence | The model's own 0 to 1 estimate that it is a real gap. Not calibrated. |
-
-When a gap's confidence is below 0.6, griot asks you about it once, then analyses again with your answers.
-
-On a terminal, the result opens in a list, and `griot gap edit` reopens it later:
+On a terminal the result opens in a list. The selected gap's full reason shows underneath.
 
 | Key | Does |
 |---|---|
-| space | Put the selected gap in or out of your learning path (`[x]` = in) |
+| space | Put the gap in or out of your learning path (`[x]` = in) |
 | x | Remove the gap |
 | a | Add any skill from `skills.json`; type `/` to search, enter to add |
 | enter | Save |
 | esc | Leave without saving |
 
-The full reason, and any open question, for the selected gap shows under the list. Gaps you add are marked "added by you" with a middle weight. Saving a change clears the saved path, and `griot path` builds the new one from the gaps in your path only. Running `griot gap` again replaces your edits with a new analysis. Without the model, the gaps are your goal and its ancestors, minus skills you rated 3 or higher, shown as `offline`. A new profile or goal clears the saved analysis.
+Gaps you add are marked "added by you". Saving a change clears the saved path, so `griot path` rebuilds it from the gaps in your path only. Running `griot gap` again replaces your edits with a new analysis.
 
-## Learning path
+### Learning path
 
 ```sh
 griot path                # build the path from your saved gaps, or show the saved one
-griot path --minutes 30   # project the finish date at a different daily budget
+griot path --minutes 30   # finish date at a different daily budget
 ```
 
-The model splits each gap into steps sized for a few short sessions. Each step shows why it comes at that point, 1 to 3 techniques, 1 to 3 pitfalls, its estimated minutes and the earlier steps it builds on. The path ends with the total time and a finish date: half of each day's budget is kept for reviews, so the date is an upper bound.
+The model splits each gap into steps sized for a few short sessions. Each step has why it comes at that point, 1 to 3 techniques, 1 to 3 pitfalls, its estimated minutes and the earlier steps it builds on. The finish date counts half of each day's budget for new steps and keeps the rest for reviews, so it is an upper bound.
 
-On a terminal, `griot path` opens the path in a view: one row per step with its time as a bar, `^` beside the steps the selected step builds on and `v` beside the steps that build on it, the selected step's details below, and the time left with both finish dates at the bottom. Space marks a step done or open and updates the dates, enter saves, esc leaves without saving. In scripts, or with `--json`, it prints as before.
+On a terminal the path opens in a view: one row per step with its time as a bar, `^` beside the steps the selected step builds on and `v` beside the steps that build on it, its details below, and the time left with both finish dates at the bottom. Space marks a step done or open, enter saves, esc leaves without saving.
 
-The path is saved on first build, with the model, prompt version and date, and later runs show the saved path without calling the model. Run `griot gap` again to rebuild it. Offline, each gap becomes one step with generic techniques and a rough time estimate.
-
-## Progress check
+### Progress check
 
 ```sh
-griot progress            # each step done or open, the next step, time left and finish dates
-griot done 1              # mark step 1 done; several numbers or slugs work too
-griot done react.hooks
-griot undone 2            # open a step again; mark it done later for a new date
+griot progress            # done and open steps, the next step, time left, both paces
+griot done 1 2            # mark steps done, by number or slug
+griot undone 2            # open a step again
 ```
 
-`griot progress` shows two finish dates for the steps left: at your planned pace (half your daily `--minutes`, the rest kept for reviews) and at the pace you have actually kept. Your pace is the step minutes you marked done per day, from the day the path was built to your last update, and the output says how long ago that update was. The next step is the first open one whose earlier steps are done.
+Your pace is the step minutes you marked done per calendar day, from the day the path was built to your last update. griot shows when you will finish at that pace next to the planned one, and how long ago your last update was. The next step is the first open step whose earlier steps are done.
 
-On a terminal, `griot progress` opens a progress screen: a **You** bar (step minutes done) next to a **Plan** bar (where the planned pace would be by today) with how far ahead or behind you are, both paces side by side, and the next step with a technique to try. Space marks the next step done, `u` undoes, enter saves and esc leaves without saving. `griot done` and `undone` stay one-shot commands.
+On a terminal, `griot progress` opens a screen with a **You** bar (minutes done) next to a **Plan** bar (where the planned pace would be by today), how far ahead or behind you are, both paces side by side, and the next step with a technique to try. Space marks the next step done, `u` undoes, enter saves, esc leaves without saving.
 
-Progress is saved by step slug, so it is kept when `griot gap` rebuilds the path. Finished steps the new path no longer has are listed as lost by `griot path` and `griot progress`; they count as done again if a later path brings them back, and `griot undone <slug>` clears one.
+When `griot gap` rebuilds the path, finished steps the new path no longer has are listed as lost. They count as done again if a later path brings them back, and `griot undone <slug>` clears one.
 
-### JSON output
+### Today's session
 
-`griot path`, `progress`, `done` and `undone` take `--json` and print one document with the same shape, for UIs. Notices about the model go to stderr, so stdout is always valid JSON; errors exit non-zero with the message on stderr.
+```sh
+griot today --minutes 20             # due reviews first, then the next step
+griot today --minutes 20 --now +2d   # the session two days from now
+griot reviewed 1 2                   # record that you recalled steps 1 and 2
+```
+
+A finished step comes back for a 3-minute recall review 1, 3, 7 and 14 days after it was done, each wait counted from the last review; after four reviews it is retained. Due reviews take at most half the session, most overdue first, and the rest goes to the next step, so a session never exceeds `--minutes`. Reviews that do not fit move to the next session: a missed day spreads reviews out instead of doubling the next session. Under 6 minutes there is no room for a review. `--now` takes `+Nd` or a date such as `2026-12-10`.
+
+## Working without the model
+
+griot works with no API key. A model call that times out, fails or returns something that fails validation switches the rest of the command to the offline coach, and griot says why, for example "The model is unavailable: the request timed out."
+
+| Feature | Offline behaviour |
+|---|---|
+| Profile | Three fixed questions: background, years, skills with levels; the resume is not used |
+| Gap analysis | Your goal and its ancestors in the skill graph, minus skills you rated 3 or higher, marked `offline` |
+| Learning path | One step per gap with generic techniques and a rough time estimate |
+| Progress, today, reviews | No model needed |
+
+## JSON output
+
+`griot path`, `progress`, `done` and `undone` take `--json` and print one document with the same shape, for other UIs. Notices go to stderr, so stdout is always valid JSON. Errors exit non-zero with the message on stderr.
 
 | Field | Meaning |
 |---|---|
 | `goal`, `offline`, `model`, `prompt_version`, `built_at` | What the path is for and how it was built |
 | `daily_minutes` | The `--minutes` budget used for the estimates |
-| `steps[]` | `number`, `slug`, `title`, `skill`, `skill_id`, `minutes`, `why`, `techniques[]`, `pitfalls[]`, `requires[]` (slugs), `done`, `done_at` (when done), `next` |
+| `steps[]` | `number`, `slug`, `title`, `skill`, `skill_id`, `minutes`, `why`, `techniques[]`, `pitfalls[]`, `requires[]` (slugs), `done`, `done_at`, `next` |
 | `lost[]` | `slug`, `title`, `done_at` of finished steps the path no longer has; `[]` when none |
 | `done_minutes`, `left_minutes`, `complete` | Totals |
 | `expected_minutes` | Where the planned pace would be by today, counting the day the path was built as day one |
 | `planned` | `minutes_per_day`, `days`, `finish` (YYYY-MM-DD); `null` when complete |
 | `actual` | The same plus `last_update` and `days_since_update`; `null` until your pace is measured |
 
-## Today's session
-
-```sh
-griot today --minutes 20             # due reviews first, then the next step
-griot today --minutes 20 --now +2d   # what the session looks like two days from now
-griot reviewed 1 2                   # record that you recalled steps 1 and 2
-```
-
-A finished step comes back for a 3-minute recall review 1, 3, 7 and 14 days after it was done, each wait counted from the last review; after four reviews it is retained. Due reviews take at most half the session, most overdue first, and the rest of the time goes to the next step, so a session never exceeds `--minutes`. Reviews that do not fit move to the next session: a missed day stretches the gaps between reviews instead of doubling the next session. Under 6 minutes there is no room for a review. `--now` takes `+Nd` or a date, on `today` and `reviewed`.
-
 ## Configuration
 
-Settings merge in rising priority: defaults, an optional YAML file, then `GRIOT_*` env vars. `griot config` shows the result.
+Settings merge in rising priority: defaults, an optional YAML file, then `GRIOT_*` environment variables. `griot config` shows the result.
 
 | Key | Env var | Default |
 |---|---|---|
 | `model` | `GRIOT_MODEL` | `claude-sonnet-5-5` |
-| `timeout` | `GRIOT_TIMEOUT` | `30s` (per model call, then the static coach takes over) |
+| `timeout` | `GRIOT_TIMEOUT` | `30s`, per model call; after it the offline coach takes over |
 | `state_file` | `GRIOT_STATE_FILE` | `<user config dir>/griot/state.json` |
 
-The file defaults to `<user config dir>/griot/config.yaml` (`--config` to override). Unknown keys are rejected. The API key is read only from `ANTHROPIC_API_KEY`, never from the file, and is never printed. Without it griot runs offline.
+The config file defaults to `<user config dir>/griot/config.yaml`; `--config` picks another. Unknown keys are rejected. The API key is read only from `ANTHROPIC_API_KEY`: never from the file, never printed and never stored.
+
+## Data and privacy
+
+- Everything griot knows about you is in the state file: your profile, goal, gaps, path and progress. Delete it to start over.
+- With an API key, your interview answers, resume, profile and gaps are sent to Anthropic to generate questions, gaps and paths. Without a key, nothing leaves your machine.
+- The resume is read only from the path you give, and only as plain text up to 64 KB.
+
+## Project layout
+
+```
+main.go             builds the skill graph in and runs the CLI
+cmd/                commands: parse input, call the core, print or open a screen
+internal/
+  skillgraph        loads and validates skills.json
+  profile           profile, goal and the interview loop
+  gap               gap analysis rules, edits and the confidence threshold
+  plan              path validation, progress, pace and finish dates
+  schedule          review spacing and the daily session
+  coach             the Anthropic coach, the offline coach and the fallback between them
+  store             the JSON state file, written atomically
+  config            settings from file and environment
+  tui               terminal screens; imports nothing from griot
+```
+
+The core packages (`skillgraph`, `profile`, `gap`, `plan`, `schedule`) do no I/O and read no clock. Adapters (`coach`, `store`, `config`) do all I/O, and `cmd` is the only place they are wired together.
+
+## Development
+
+```sh
+gofmt -l .            # prints nothing
+go vet ./...
+go test -race ./...   # no API key needed: model replies are recorded fixtures
+go build ./...
+staticcheck ./...     # if installed
+```
+
+Model replies used by the tests are in `internal/coach/testdata`. The tests drive the terminal screens key by key and run the commands end to end against temporary state files.
+
+## Known limitations
+
+- Goals are a single skill from the graph; role and project goals are not built.
+- Running `griot gap` again replaces your edits to the gaps.
+- Offline, skill names must match the graph exactly: "Go" does not count as "Golang".
+- Long step details can be cut off in the terminal screens on narrow windows.
+- Model confidence is the model's own estimate and is not calibrated.
+- On terminals that support the kitty keyboard protocol, ctrl+c may not cancel while a spinner shows.
+
+Planned next: `griot argue`, where the model defends or concedes a change to the order of the steps, and a quick recall check before a skill you claim is skipped. See `BACKLOG.md`.
+
+## Project files
+
+- `.worklog/README.md`: the decision log, with the commits that carry out each decision
+- `AGENTS.md`: the rules the coding agent works by
+- `architecture.md`: the design and the plan
+- `BACKLOG.md`: known work, with priorities
+- `skills.json`: the skill graph; `STACK_TIERS.md`: the hackathon's stack tiers

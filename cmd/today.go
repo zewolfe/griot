@@ -28,8 +28,8 @@ func newTodayCmd(cfg *config.Config, skills string) *cobra.Command {
 1, 3, 7 and 14 days after they were done, then after each review; after four they are retained.
 Due reviews take at most half the session, most overdue first, so a session under 6 minutes
 has no room for one. Reviews that do not fit move to the next session, so a missed day never
-doubles a session. The rest of the time
-goes to the next step. Record reviews with griot reviewed and steps with griot done.`, schedule.ReviewMinutes),
+doubles a session. The rest of the time goes to the next step. Record reviews with griot
+reviewed and steps with griot done.`, schedule.ReviewMinutes),
 		Example: "  griot today --minutes 20\n  griot today --minutes 20 --now +2d",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
