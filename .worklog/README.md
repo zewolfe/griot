@@ -76,7 +76,7 @@ Copy the block below once per decision.
 - **Choice:** forced tool calls (`ask_question` or `finish_profile`, finish forced at 10 questions), with the resume and answers resent each turn as JSON inside one `<data>` block. On any failure the rest of the interview uses three fixed questions, and the UI says why in a few words.
 - **Why:** the termination signal is a validated tool call, never free text; JSON escaping keeps learner text inside the data block; the turn loop is a pure, tested core function. Trade-off: the model sees its earlier questions as data, not as its own turns.
 - **Agent's role:** agent designed and implemented it; I raised the line budget for tests. Its tests caught an off-by-one in the question cap and a cap that broke a late fallback.
-- **Commits:** `a4882ce` (no `Decision:` trailer; history is not rewritten, so it is recorded here)
+- **Commits:** `a4882ce` (no `Decision:` trailer; history is not rewritten, so it is recorded here); `d66800e`, `02c5327`
 - **Looking back:** `claude-sonnet-5-5` rejects a forced `tool_choice` (400), which broke all three model calls (D2, D4, D5) on the first live test. They now use `auto` with one tool call allowed, the prompt asks for a tool call, and the interview offers only `finish_profile` at its limit; validation already treated a text reply as a failure. Hand-written fixtures could not catch this, so I would run one live call per feature earlier next time. The second live test showed the background shared the 64-byte skill-name limit, so descriptive backgrounds failed validation; it now has its own 200-byte limit, both limits are in the tool schema, and the fallback notice says which check failed.
 ### D3. Profile is not tied to software: `background`, not `home_stack`
 
@@ -142,7 +142,7 @@ Copy the block below once per decision.
 - **Choice:** `internal/tui` imports only Charm v2 libraries and the standard library. `Forms.Ask` has the `AskFunc` shape, so the interview core is unchanged; `PickFile` takes a validation function from `cmd`. `cmd` uses the forms only when stdin and stdout are terminals.
 - **Why:** no goroutine bridge, no change to the core, and the TUI can be replaced without touching the rest. A coach wrapper in `cmd` adds a spinner around every model call and holds coach notices until it clears. The spinner reads no input: one that quit at once left its reader behind and swallowed the next answer. Trade-off: accessible mode reads ahead on pipes, so tests feed it one byte at a time.
 - **Agent's role:** agent checked huh v2's API and the v2-only rule, built it, and drove real terminal sessions (offline, ctrl+c, model with resume picker, model failing mid-interview) through a pseudo-terminal, which is how the swallowed-keystroke bug was found. I asked for the spinner as a follow-up.
-- **Commits:** `5506c0d`
+- **Commits:** `5506c0d`, `eb63b74`
 - **Looking back:** with no input reader, huh's spinner still asked the terminal for its background colour, and the reply (`^[]11;rgb:…`) was printed on screen. The spinner is now our own small Bubble Tea model that sends no queries. Bubble Tea's renderer still enables the kitty keyboard protocol in every program, which terminals that support it may answer the same way.
 ### D9. Gap analysis in an editable list; edits stored on the gaps themselves
 
